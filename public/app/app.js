@@ -13,7 +13,7 @@ const LOJA = {
   freteGratis: 199,
   parcelas: 10
 };
-const VERSAO = '0.2.0';
+const VERSAO = '0.3.0';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,7 +23,7 @@ const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="curren
 
 /* ---------- ilustrações dos produtos (sem foto) ---------- */
 let uid = 0;
-function art(kind, c = ['#1d1f1e', '#c8f03c']) {
+function art(kind, c = ['#1d1f1e', '#1e9bff']) {
   const id = 'a' + (uid++), [m, a] = c;
   const defs = `<defs><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
 <radialGradient id="r${id}" cx=".3" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
@@ -59,30 +59,30 @@ function art(kind, c = ['#1d1f1e', '#c8f03c']) {
 
 /* ---------- catálogo de exemplo ---------- */
 const CATS = [
-  { k: 'capas', n: 'Capas e películas', a: 'case', c: ['#2f3b35', '#c8f03c'] },
+  { k: 'capas', n: 'Capas e películas', a: 'case', c: ['#2f3b35', '#1e9bff'] },
   { k: 'audio', n: 'Fones e áudio', a: 'buds', c: ['#f1f2ef', '#1fb5a8'] },
   { k: 'energia', n: 'Carregadores e cabos', a: 'charger', c: ['#f4f5f2', '#0d0f0e'] },
-  { k: 'smart', n: 'Smartwatches', a: 'watch', c: ['#c9cfc9', '#c8f03c'] },
-  { k: 'power', n: 'Power banks', a: 'power', c: ['#1d2120', '#c8f03c'] },
+  { k: 'smart', n: 'Smartwatches', a: 'watch', c: ['#c9cfc9', '#1e9bff'] },
+  { k: 'power', n: 'Power banks', a: 'power', c: ['#1d2120', '#1e9bff'] },
   { k: 'acess', n: 'Suportes e mais', a: 'stand', c: ['#2a2d2c', '#1fb5a8'] }
 ];
 const DEPTS = [...CATS.map(c => ({ k: c.k, n: c.n })), { k: 'ofertas', n: 'Ofertas' }, { k: 'novo', n: 'Lançamentos' }];
 const MARCAS = ['iPhone', 'Samsung', 'Motorola', 'Xiaomi', 'Universal'];
 const P = [
-  { id: 1, n: 'Capa MagSafe Silicone', s: 'Toque macio, ímã forte', c: 'capas', a: 'case', m: ['iPhone'], p: 89.9, o: 129.9, v: 412, top: 1, d: 12, cores: [['#2f3b35', '#c8f03c', 'Musgo'], ['#e7e2da', '#0d0f0e', 'Areia'], ['#16181a', '#1fb5a8', 'Grafite'], ['#c64a32', '#f4f5f2', 'Terracota']] },
-  { id: 2, n: 'Fone Bluetooth Air Pro', s: 'Cancelamento de ruído ativo', c: 'audio', a: 'buds', m: ['Universal'], p: 249.9, o: 329.9, v: 388, top: 1, d: 3, cores: [['#f1f2ef', '#1fb5a8', 'Branco'], ['#1b1d1c', '#c8f03c', 'Preto']] },
-  { id: 3, n: 'Carregador Turbo USB-C 20W', s: 'Carga rápida PD 3.0', c: 'energia', a: 'charger', m: ['iPhone', 'Samsung', 'Motorola', 'Xiaomi'], p: 79.9, v: 530, top: 1, d: 30, cores: [['#f4f5f2', '#0d0f0e', 'Branco'], ['#1b1d1c', '#c8f03c', 'Preto']] },
-  { id: 4, n: 'Smartwatch Pulse S2', s: 'Tela AMOLED, GPS e 7 dias de bateria', c: 'smart', a: 'watch', m: ['Universal'], p: 399.9, o: 499.9, v: 214, top: 1, d: 6, cores: [['#c9cfc9', '#c8f03c', 'Névoa'], ['#1b1d1c', '#1fb5a8', 'Meia-noite'], ['#d8b9a4', '#c64a32', 'Rosé']] },
-  { id: 5, n: 'Película 3D Vidro Temperado', s: 'Cobertura total, borda curva', c: 'capas', a: 'film', m: ['iPhone', 'Samsung', 'Motorola', 'Xiaomi'], p: 39.9, v: 801, top: 1, d: 40, cores: [['#1c1e1d', '#c8f03c', 'Borda preta']] },
-  { id: 6, n: 'Power Bank Slim 10.000 mAh', s: 'Duas saídas, carga rápida', c: 'power', a: 'power', m: ['Universal'], p: 149.9, o: 179.9, v: 266, top: 1, d: 9, cores: [['#1d2120', '#c8f03c', 'Grafite'], ['#e8e6df', '#1fb5a8', 'Gelo']] },
-  { id: 7, n: 'Cabo USB-C Trançado 2 m', s: 'Nylon reforçado, 60W', c: 'energia', a: 'cable', m: ['Samsung', 'Motorola', 'Xiaomi', 'iPhone'], p: 49.9, v: 344, d: 20, cores: [['#2b2e2c', '#c8f03c', 'Grafite'], ['#c64a32', '#f4f5f2', 'Terracota']] },
-  { id: 8, n: 'Headphone Studio Wave', s: 'Over-ear, 40 h de bateria', c: 'audio', a: 'head', m: ['Universal'], p: 329.9, v: 97, d: 1, cores: [['#2a2d2c', '#c8f03c', 'Grafite'], ['#e7e2da', '#c64a32', 'Areia']] },
-  { id: 9, n: 'Caixa de Som Pocket', s: 'À prova d’água IPX7', c: 'audio', a: 'speaker', m: ['Universal'], p: 189.9, o: 229.9, v: 158, d: 2, cores: [['#1f5f57', '#c8f03c', 'Petróleo'], ['#1b1d1c', '#1fb5a8', 'Preto']] },
-  { id: 10, n: 'Capa Antichoque Clear', s: 'Transparente, cantos reforçados', c: 'capas', a: 'case', m: ['Samsung', 'Motorola', 'Xiaomi'], p: 59.9, v: 290, d: 15, cores: [['#cfd8d6', '#1fb5a8', 'Transparente'], ['#16181a', '#c8f03c', 'Fumê']] },
-  { id: 11, n: 'Suporte de Mesa Articulado', s: 'Alumínio, ajuste de altura', c: 'acess', a: 'stand', m: ['Universal'], p: 69.9, v: 120, d: 4, cores: [['#2a2d2c', '#1fb5a8', 'Grafite'], ['#bfc3bf', '#c8f03c', 'Prata']] },
-  { id: 12, n: 'Fone Bluetooth Lite', s: 'Leve, 24 h com o estojo', c: 'audio', a: 'buds', m: ['Universal'], p: 119.9, v: 201, d: 8, cores: [['#1b1d1c', '#c8f03c', 'Preto'], ['#d9e7e2', '#1fb5a8', 'Menta']] },
-  { id: 13, n: 'Carregador Duplo 35W', s: 'USB-C + USB-A', c: 'energia', a: 'charger', m: ['iPhone', 'Samsung', 'Motorola', 'Xiaomi'], p: 129.9, o: 159.9, v: 76, d: 0, cores: [['#1b1d1c', '#c8f03c', 'Preto']] },
-  { id: 14, n: 'Smartwatch Kids Track', s: 'Localização e chamadas', c: 'smart', a: 'watch', m: ['Universal'], p: 229.9, v: 44, d: 0, cores: [['#1fb5a8', '#c8f03c', 'Turquesa'], ['#c64a32', '#f4f5f2', 'Coral']] }
+  { id: 1, n: 'Capa MagSafe Silicone', s: 'Toque macio, ímã forte', c: 'capas', a: 'case', m: ['iPhone'], p: 89.9, o: 129.9, v: 412, top: 1, d: 12, cores: [['#2f3b35', '#1e9bff', 'Musgo'], ['#e7e2da', '#0d0f0e', 'Areia'], ['#16181a', '#1fb5a8', 'Grafite'], ['#c64a32', '#f4f5f2', 'Terracota']] },
+  { id: 2, n: 'Fone Bluetooth Air Pro', s: 'Cancelamento de ruído ativo', c: 'audio', a: 'buds', m: ['Universal'], p: 249.9, o: 329.9, v: 388, top: 1, d: 3, cores: [['#f1f2ef', '#1fb5a8', 'Branco'], ['#1b1d1c', '#1e9bff', 'Preto']] },
+  { id: 3, n: 'Carregador Turbo USB-C 20W', s: 'Carga rápida PD 3.0', c: 'energia', a: 'charger', m: ['iPhone', 'Samsung', 'Motorola', 'Xiaomi'], p: 79.9, v: 530, top: 1, d: 30, cores: [['#f4f5f2', '#0d0f0e', 'Branco'], ['#1b1d1c', '#1e9bff', 'Preto']] },
+  { id: 4, n: 'Smartwatch Pulse S2', s: 'Tela AMOLED, GPS e 7 dias de bateria', c: 'smart', a: 'watch', m: ['Universal'], p: 399.9, o: 499.9, v: 214, top: 1, d: 6, cores: [['#c9cfc9', '#1e9bff', 'Névoa'], ['#1b1d1c', '#1fb5a8', 'Meia-noite'], ['#d8b9a4', '#c64a32', 'Rosé']] },
+  { id: 5, n: 'Película 3D Vidro Temperado', s: 'Cobertura total, borda curva', c: 'capas', a: 'film', m: ['iPhone', 'Samsung', 'Motorola', 'Xiaomi'], p: 39.9, v: 801, top: 1, d: 40, cores: [['#1c1e1d', '#1e9bff', 'Borda preta']] },
+  { id: 6, n: 'Power Bank Slim 10.000 mAh', s: 'Duas saídas, carga rápida', c: 'power', a: 'power', m: ['Universal'], p: 149.9, o: 179.9, v: 266, top: 1, d: 9, cores: [['#1d2120', '#1e9bff', 'Grafite'], ['#e8e6df', '#1fb5a8', 'Gelo']] },
+  { id: 7, n: 'Cabo USB-C Trançado 2 m', s: 'Nylon reforçado, 60W', c: 'energia', a: 'cable', m: ['Samsung', 'Motorola', 'Xiaomi', 'iPhone'], p: 49.9, v: 344, d: 20, cores: [['#2b2e2c', '#1e9bff', 'Grafite'], ['#c64a32', '#f4f5f2', 'Terracota']] },
+  { id: 8, n: 'Headphone Studio Wave', s: 'Over-ear, 40 h de bateria', c: 'audio', a: 'head', m: ['Universal'], p: 329.9, v: 97, d: 1, cores: [['#2a2d2c', '#1e9bff', 'Grafite'], ['#e7e2da', '#c64a32', 'Areia']] },
+  { id: 9, n: 'Caixa de Som Pocket', s: 'À prova d’água IPX7', c: 'audio', a: 'speaker', m: ['Universal'], p: 189.9, o: 229.9, v: 158, d: 2, cores: [['#1f5f57', '#1e9bff', 'Petróleo'], ['#1b1d1c', '#1fb5a8', 'Preto']] },
+  { id: 10, n: 'Capa Antichoque Clear', s: 'Transparente, cantos reforçados', c: 'capas', a: 'case', m: ['Samsung', 'Motorola', 'Xiaomi'], p: 59.9, v: 290, d: 15, cores: [['#cfd8d6', '#1fb5a8', 'Transparente'], ['#16181a', '#1e9bff', 'Fumê']] },
+  { id: 11, n: 'Suporte de Mesa Articulado', s: 'Alumínio, ajuste de altura', c: 'acess', a: 'stand', m: ['Universal'], p: 69.9, v: 120, d: 4, cores: [['#2a2d2c', '#1fb5a8', 'Grafite'], ['#bfc3bf', '#1e9bff', 'Prata']] },
+  { id: 12, n: 'Fone Bluetooth Lite', s: 'Leve, 24 h com o estojo', c: 'audio', a: 'buds', m: ['Universal'], p: 119.9, v: 201, d: 8, cores: [['#1b1d1c', '#1e9bff', 'Preto'], ['#d9e7e2', '#1fb5a8', 'Menta']] },
+  { id: 13, n: 'Carregador Duplo 35W', s: 'USB-C + USB-A', c: 'energia', a: 'charger', m: ['iPhone', 'Samsung', 'Motorola', 'Xiaomi'], p: 129.9, o: 159.9, v: 76, d: 0, cores: [['#1b1d1c', '#1e9bff', 'Preto']] },
+  { id: 14, n: 'Smartwatch Kids Track', s: 'Localização e chamadas', c: 'smart', a: 'watch', m: ['Universal'], p: 229.9, v: 44, d: 0, cores: [['#1fb5a8', '#1e9bff', 'Turquesa'], ['#c64a32', '#f4f5f2', 'Coral']] }
 ];
 const SERVICOS = [
   { k: 'tela', n: 'Troca de tela', d: 'Tela original ou premium, com película de brinde', p: 189, t: 'a partir de 1 h' },
@@ -95,8 +95,8 @@ const SERVICOS = [
 
 const SLIDES0 = [
   { k: 'Novo', t: 'Som que acompanha você.', d: 'Fone Air Pro com cancelamento de ruído e até 30 horas de bateria.', cta: 'Conhecer', open: 2, a: 'buds', c: ['#f1f2ef', '#1fb5a8'] },
-  { k: 'Proteção', t: 'Seu celular, do jeito que você gosta.', d: 'Capas e películas para iPhone, Samsung, Motorola e Xiaomi.', cta: 'Ver capas', loja: 'capas', a: 'case', c: ['#2f3b35', '#c8f03c'] },
-  { k: 'Assistência técnica', t: 'Tela quebrada? Resolvemos hoje.', d: 'Orçamento rápido, peças de qualidade e garantia de 90 dias.', cta: 'Pedir orçamento', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#c8f03c'] }
+  { k: 'Proteção', t: 'Seu celular, do jeito que você gosta.', d: 'Capas e películas para iPhone, Samsung, Motorola e Xiaomi.', cta: 'Ver capas', loja: 'capas', a: 'case', c: ['#2f3b35', '#1e9bff'] },
+  { k: 'Assistência técnica', t: 'Tela quebrada? Resolvemos hoje.', d: 'Orçamento rápido, peças de qualidade e garantia de 90 dias.', cta: 'Pedir orçamento', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#1e9bff'] }
 ];
 
 /* exemplos de fábrica, usados pelo painel para começar e para restaurar */
@@ -116,7 +116,7 @@ if (DADOS) {
   if (Array.isArray(DADOS.servicos)) SERVICOS.splice(0, SERVICOS.length, ...DADOS.servicos.filter(x => x.ativo !== false));
   if (Array.isArray(DADOS.slides) && DADOS.slides.length) SLIDES0.splice(0, SLIDES0.length, ...DADOS.slides);
 }
-P.splice(0, P.length, ...TODOS.filter(p => p.ativo !== false).map(p => ({ m: ['Universal'], v: 0, d: 0, ...p, cores: p.cores && p.cores.length ? p.cores : [['#1d1f1e', '#c8f03c', '']] })));
+P.splice(0, P.length, ...TODOS.filter(p => p.ativo !== false).map(p => ({ m: ['Universal'], v: 0, d: 0, ...p, cores: p.cores && p.cores.length ? p.cores : [['#1d1f1e', '#1e9bff', '']] })));
 
 const catName = k => (DEPTS.find(c => c.k === k) || {}).n || '';
 const P_ = id => P.find(x => String(x.id) === String(id));

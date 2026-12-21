@@ -40,7 +40,7 @@ let D;
 try { D = JSON.parse(localStorage.getItem(K_DADOS) || 'null'); } catch (e) { D = null; }
 if (!D || !Array.isArray(D.produtos)) D = base();
 D.loja = { ...PADRAO.loja, ...(D.loja || {}) }; D.servicos = D.servicos || []; D.slides = D.slides || [];
-D.produtos.forEach(p => { p.m = p.m || ['Universal']; p.cores = p.cores && p.cores.length ? p.cores : [['#1d1f1e', '#c8f03c', '']]; });
+D.produtos.forEach(p => { p.m = p.m || ['Universal']; p.cores = p.cores && p.cores.length ? p.cores : [['#1d1f1e', '#1e9bff', '']]; });
 
 const limpo = () => ({ versao: 1, atualizado: D.atualizado || new Date().toISOString(), loja: D.loja, produtos: D.produtos, servicos: D.servicos, slides: D.slides });
 const miolo = x => JSON.stringify({ loja: { ...PADRAO.loja, ...(x.loja || {}) }, produtos: x.produtos, servicos: x.servicos || [], slides: x.slides || [] });
