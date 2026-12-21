@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F5F1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Almap Acessórios</title>
+<meta name="apple-mobile-web-app-title" content="Almap">
+<meta name="description" content="Almap Acessórios: capas, fones, carregadores, smartwatches e assistência técnica para celular.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Almap Acessórios">
+<meta property="og:title" content="Almap Acessórios | Eletrônicos, acessórios e assistência técnica">
+<meta property="og:description" content="Tudo para o seu celular, com garantia e assistência de verdade.">
+<meta property="og:locale" content="pt_BR">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="app/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="app/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<a class="skip" href="#app">Pular para o conteúdo</a>
+
+<header id="site">
+  <div class="topbar"><div class="tb-msgs"><span>Frete grátis acima de R$ 199</span><span>Até 10x sem juros no cartão</span><span>Assistência técnica com garantia de 90 dias</span></div></div>
+  <div class="hdr">
+    <button class="ib hmb" data-menu aria-label="Abrir menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h16M4 16h10"/></svg></button>
+    <button class="brand" data-go="inicio" aria-label="Almap, início"><span class="mark" aria-hidden="true"></span><b>almap</b><small>acessórios</small></button>
+    <label class="search hsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q1" placeholder="Buscar capa, fone, carregador…" autocomplete="off" enterkeyhint="search" aria-label="Buscar produtos"><kbd>/</kbd></label>
+    <div class="hact">
+      <div class="conta" id="conta">
+        <button class="ha" data-conta aria-label="Minha conta" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-4 4.2-5.5 7.5-5.5s6.3 1.5 7.5 5.5"/></svg><span>Entrar</span></button>
+        <div class="cmenu" id="cmenu" role="menu"></div>
+      </div>
+      <button class="ha ic fv" data-go="favoritos" aria-label="Favoritos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9C20 15.4 12 20 12 20z"/></svg></button>
+      <button class="ha ic" data-gaveta aria-label="Carrinho"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5.5 8h13l-1 12h-11z"/><path d="M9 10V7a3 3 0 0 1 6 0v3" stroke-linecap="round"/></svg><span class="badge" id="nb2" hidden>0</span></button>
+    </div>
+  </div>
+  <nav class="dept" id="dept" aria-label="Departamentos"></nav>
+</header>
+
+<main id="app">
+
+<section class="view on" id="inicio">
+  <div class="hero" id="hero"><div class="slides" id="slides"></div><div class="hctl"><div class="dots" id="dots"></div><div class="arrows"><button class="ib" data-bn="-1" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><button class="ib" data-bn="1" aria-label="Próximo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div></div></div>
+  <ul class="perks" id="perks"></ul>
+  <div class="sec"><div><span class="eyebrow">Departamentos</span><h2>Explore por categoria</h2></div></div>
+  <div class="cats" id="cats"></div>
+  <div class="sec"><div><span class="eyebrow">Os preferidos</span><h2>Mais vendidos</h2></div><button class="more" data-loja="todas">Ver tudo</button></div>
+  <div class="row" id="top"></div>
+  <div class="assist" id="assist"></div>
+  <div class="sec"><div><span class="eyebrow">Compatibilidade</span><h2>Compre pelo seu aparelho</h2></div></div>
+  <div class="marcas" id="marcas"></div>
+  <div class="promo" id="promo"></div>
+  <div class="sec"><div><span class="eyebrow">Acabou de chegar</span><h2>Lançamentos</h2></div><button class="more" data-loja="novo">Ver tudo</button></div>
+  <div class="row" id="lista"></div>
+  <div class="sec"><div><span class="eyebrow">Cabe no bolso</span><h2>Compre por preço</h2></div></div>
+  <div class="faixas" id="faixas"></div>
+</section>
+
+<section class="view" id="busca">
+  <div class="phead"><div class="crumb"><button data-go="inicio">Início</button><span id="btit">Todos os produtos</span></div><h1 id="bh">Todos os produtos</h1><span class="cnt" id="bcnt"></span></div>
+  <div class="cat-wrap">
+    <aside class="filtros" id="filtros" aria-label="Filtros"></aside>
+    <div>
+      <div class="ordem"><label class="search solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q2" placeholder="Filtrar nesta lista" autocomplete="off" enterkeyhint="search" aria-label="Filtrar"></label>
+        <div class="sel"><select id="bord" aria-label="Ordenar"><option value="top">Mais vendidos</option><option value="novo">Lançamentos</option><option value="menor">Menor preço</option><option value="maior">Maior preço</option><option value="az">Nome (A a Z)</option></select></div></div>
+      <div class="chiprow" id="fcat"></div>
+      <div class="grid" id="lista2"></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="produto"></section>
+<section class="view" id="carrinho"></section>
+<section class="view" id="favoritos"></section>
+<section class="view" id="perfil"></section>
+<section class="view" id="assistencia"></section>
+<section class="view" id="login"></section>
+<section class="view" id="pedidos"></section>
+<section class="view" id="ajuda"></section>
+</main>
+
+<footer id="rodape">
+  <div class="rd-top">
+    <div class="rd-brand"><button class="brand" data-go="inicio" aria-label="Almap, início"><span class="mark" aria-hidden="true"></span><b>almap</b><small>acessórios</small></button><p>Acessórios, eletrônicos e assistência técnica para o seu celular. Atendimento de gente que entende.</p><div class="social" id="social"></div></div>
+    <div class="rd-cols">
+      <div><h4>Loja</h4><button data-loja="capas">Capas e películas</button><button data-loja="audio">Fones e áudio</button><button data-loja="energia">Carregadores e cabos</button><button data-loja="smart">Smartwatches</button><button data-loja="ofertas">Ofertas</button></div>
+      <div><h4>Serviços</h4><button data-go="assistencia">Assistência técnica</button><button data-go="assistencia/tela">Troca de tela</button><button data-go="assistencia/bateria">Troca de bateria</button><button data-go="pedidos">Meus pedidos</button></div>
+      <div><h4>Ajuda</h4><button data-go="ajuda/frete">Frete e prazos</button><button data-go="ajuda/trocas">Trocas e devoluções</button><button data-go="ajuda/garantia">Garantia</button><button data-go="ajuda/contato">Fale conosco</button></div>
+    </div>
+  </div>
+  <div class="rd-bottom"><span>© 2026 Almap Acessórios · <a class="lojista" href="admin.html">Área do lojista</a></span><div class="pags"><span>Pix</span><span>Visa</span><span>Mastercard</span><span>Elo</span><span>Boleto</span></div></div>
+</footer>
+
+<div class="veu" id="veu"></div>
+<aside class="gaveta" id="gaveta" aria-label="Carrinho"></aside>
+<aside class="gaveta esq" id="menu" aria-label="Menu"></aside>
+
+<nav id="nav" aria-label="Navegação">
+  <button data-go="inicio" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5v-5H9v5H4z"/></svg><span>Início</span></button>
+  <button data-go="busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span></button>
+  <button data-go="carrinho"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5.5 8h13l-1 12h-11z"/><path d="M9 10V7a3 3 0 0 1 6 0v3" stroke-linecap="round"/></svg><span class="badge" id="nb" hidden>0</span></i><span>Carrinho</span></button>
+  <button data-go="assistencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span>Serviços</span></button>
+  <button data-go="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1.2-4 4.2-5.5 7.5-5.5s6.3 1.5 7.5 5.5"/></svg><span>Conta</span></button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><p id="mp"></p><div class="mbtns"><button class="btn ghost" id="mno" hidden>Cancelar</button><button class="btn pri" id="mok">Entendi</button></div></div></div>
+
+<script src="dados.js"></script>
+<script src="app/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+/* Almap Acessórios — painel administrativo.
+   Edita produtos, serviços da assistência, banners e dados da loja.
+   O rascunho fica salvo neste aparelho; "Publicar" gera o arquivo dados.js que vai junto com o site. */
+(function () {
+'use strict';
+
+const PADRAO = window.ALMAP_PADRAO, art = window.ALMAP_ART;
+const CATS = PADRAO.cats, MARCAS = PADRAO.marcas;
+const ARTES = [['case', 'Capa'], ['film', 'Película'], ['buds', 'Fone sem fio'], ['head', 'Headphone'], ['speaker', 'Caixa de som'], ['charger', 'Carregador'], ['cable', 'Cabo'], ['power', 'Power bank'], ['watch', 'Smartwatch'], ['stand', 'Suporte']];
+/* Senha do painel: desligada por enquanto, a pedido do Marcelo (ligar no fim, trocando para true). */
+const SENHA_ATIVA = false;
+const K_DADOS = 'almap.admin.dados', K_SENHA = 'almap.admin.senha', K_SESSAO = 'almap.admin.sessao';
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+const fmt = v => (+v || 0) ? String(+v).replace('.', ',') : '';
+const clone = o => JSON.parse(JSON.stringify(o));
+const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 2), edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
+  copy: svg('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'),
+  del: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), eye: svg('<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/>'),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'), ok: svg('<path d="m5 12 5 5 9-10"/>', 2), warn: svg('<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>'),
+  img: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m3 17 5-4 4 3 3-2 6 4"/>')
+};
+
+/* ---------- dados ---------- */
+/* o que está no site: o dados.js publicado, ou a última vez que você marcou como publicado neste aparelho */
+const publicado = (() => {
+  let site = window.ALMAP_DADOS || null, marca = null;
+  try { marca = JSON.parse(localStorage.getItem('almap.admin.publicado') || 'null'); } catch (e) {}
+  const x = site && (!marca || (site.atualizado || '') >= (marca.atualizado || '')) ? site : marca;
+  return x ? clone(x) : null;
+})();
+const base = () => clone(publicado || { loja: PADRAO.loja, produtos: PADRAO.produtos, servicos: PADRAO.servicos, slides: PADRAO.slides });
+let D;
+try { D = JSON.parse(localStorage.getItem(K_DADOS) || 'null'); } catch (e) { D = null; }
+if (!D || !Array.isArray(D.produtos)) D = base();
+D.loja = { ...PADRAO.loja, ...(D.loja || {}) }; D.servicos = D.servicos || []; D.slides = D.slides || [];
+D.produtos.forEach(p => { p.m = p.m || ['Universal']; p.cores = p.cores && p.cores.length ? p.cores : [['#1d1f1e', '#c8f03c', '']]; });
+
+const limpo = () => ({ versao: 1, atualizado: D.atualizado || new Date().toISOString(), loja: D.loja, produtos: D.produtos, servicos: D.servicos, slides: D.slides });
+const miolo = x => JSON.stringify({ loja: { ...PADRAO.loja, ...(x.loja || {}) }, produtos: x.produtos, servicos: x.servicos || [], slides: x.slides || [] });
+const pendente = () => miolo(limpo()) !== miolo(base());
+function salvar(msg) {
+  D.atualizado = new Date().toISOString();
+  try { localStorage.setItem(K_DADOS, JSON.stringify(limpo())); }
+  catch (e) { modal('Sem espaço no aparelho', 'As fotos ocupam bastante espaço. Use fotos menores ou remova algumas para continuar salvando.'); return false; }
+  $('pend').hidden = !pendente();
+  if (msg) toast(msg);
+  return true;
+}
+
+/* ---------- utilidades de tela ---------- */
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
+let onOk = null;
+function modal(t, p, ok, okLabel) { $('mt').textContent = t; $('mp').textContent = p; onOk = ok || null; $('mok').textContent = okLabel || 'Entendi'; $('mno').hidden = !ok; $('modal').classList.add('on'); setTimeout(() => $('mok').focus(), 50); }
+$('mok').onclick = () => { $('modal').classList.remove('on'); const f = onOk; onOk = null; f && f(); };
+$('mno').onclick = () => { $('modal').classList.remove('on'); onOk = null; };
+$('modal').onclick = e => { if (e.target.id === 'modal') { $('modal').classList.remove('on'); onOk = null; } };
+const catName = k => (CATS.find(c => c.k === k) || {}).n || 'Sem categoria';
+const thumb = p => p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="">` : art(p.a || (CATS.find(c => c.k === p.c) || {}).a || 'case', p.cores && p.cores[0]);
+const sw = (id, on, label) => `<label class="sw-t"><input type="checkbox" ${id} ${on ? 'checked' : ''}><i></i>${label ? `<span>${label}</span>` : ''}</label>`;
+
+/* reduz a foto para caber no aparelho e carregar rápido na loja */
+function lerFoto(file, max = 720) {
+  return new Promise((ok, erro) => {
+    if (!file || !/^image\//.test(file.type)) { erro(new Error('tipo')); return; }
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => {
+      const s = Math.min(1, max / Math.max(im.width, im.height)), w = Math.round(im.width * s), h = Math.round(im.height * s);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d');
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', .82)); };
+      im.onerror = erro; im.src = r.result; };
+    r.onerror = erro; r.readAsDataURL(file);
+  });
+}
+
+/* ---------- senha ----------
+   Protege o painel neste aparelho. A senha fica guardada só como código (hash). */
+async function hash(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('almap:' + t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function telaEntrar() {
+  const novo = !localStorage.getItem(K_SENHA);
+  $('entrar').hidden = false; $('painel').hidden = true;
+  $('e-tit').textContent = novo ? 'Crie a senha do painel' : 'Painel da loja';
+  $('e-sub').textContent = novo ? 'É o primeiro acesso neste aparelho. Escolha uma senha com pelo menos 6 caracteres.' : 'Digite a senha do painel para continuar.';
+  $('e-novo').hidden = !novo; $('e-s2').required = novo; $('e-btn').textContent = novo ? 'Criar senha e entrar' : 'Entrar';
+  $('e-s1').autocomplete = novo ? 'new-password' : 'current-password';
+  setTimeout(() => $('e-s1').focus(), 50);
+  $('fentrar').onsubmit = async e => {
+    e.preventDefault();
+    const s1 = $('e-s1').value, h = await hash(s1);
+    if (novo) {
+      if (s1 !== $('e-s2').value) { toast('As senhas não são iguais'); return; }
+      localStorage.setItem(K_SENHA, h);
+    } else if (h !== localStorage.getItem(K_SENHA)) { toast('Senha incorreta'); $('e-s1').select(); return; }
+    sessionStorage.setItem(K_SESSAO, h); $('e-s1').value = $('e-s2').value = ''; abrirPainel();
+  };
+}
+$('sair').onclick = () => { sessionStorage.removeItem(K_SESSAO); telaEntrar(); };
+
+/* ---------- navegação ---------- */
+let aba = 'resumo';
+function abrirPainel() { $('entrar').hidden = true; $('painel').hidden = false; $('pend').hidden = !pendente(); irAba((location.hash.slice(2) || 'resumo')); }
+function irAba(t) {
+  if (!TELAS[t]) t = 'resumo'; aba = t;
+  if (location.hash !== '#/' + t) history.replaceState(null, '', '#/' + t);
+  document.querySelectorAll('#anav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  TELAS[t](); scrollTo(0, 0);
+}
+const head = (t, d, acoes = '') => `<header class="a-head"><div><h1>${t}</h1>${d ? `<p>${d}</p>` : ''}</div>${acoes ? `<div class="a-acts">${acoes}</div>` : ''}</header>`;
+
+/* ---------- resumo ---------- */
+function telaResumo() {
+  const P = D.produtos, at = P.filter(p => p.ativo !== false), of = at.filter(p => +p.o > +p.p);
+  const avisos = [];
+  if (!D.loja.whatsapp) avisos.push(['O WhatsApp da loja não está preenchido. Sem ele, os orçamentos da assistência não chegam até você.', 'loja']);
+  if (!D.loja.instagram) avisos.push(['O Instagram da loja não está preenchido.', 'loja']);
+  const semFoto = at.filter(p => !p.foto).length;
+  if (semFoto) avisos.push([`${semFoto} ${semFoto === 1 ? 'produto ativo ainda usa' : 'produtos ativos ainda usam'} ilustração no lugar da foto.`, 'produtos']);
+  if (pendente()) avisos.unshift(['Você tem alterações que ainda não foram publicadas no site.', 'publicar']);
+  const tile = (n, l, t) => `<button class="a-tile" data-tab="${t}"><b>${n}</b><span>${l}</span></button>`;
+  $('amain').innerHTML = head('Olá, lojista', 'Tudo o que aparece na loja Almap se edita por aqui.') + `
+<div class="a-tiles">${tile(at.length, at.length === 1 ? 'produto à venda' : 'produtos à venda', 'produtos')}${tile(of.length, of.length === 1 ? 'produto em oferta' : 'produtos em oferta', 'produtos')}
+${tile(D.servicos.filter(s => s.ativo !== false).length, 'serviços de assistência', 'servicos')}${tile(D.slides.length, D.slides.length === 1 ? 'banner na capa' : 'banners na capa', 'banners')}</div>
+<section class="a-sec"><h2>Pendências</h2>${avisos.length ? `<ul class="a-avisos">${avisos.map(([t, a]) => `<li><i>${I.warn}</i><span>${esc(t)}</span><button class="btn ghost sm" data-tab="${a}">Resolver</button></li>`).join('')}</ul>` : `<p class="a-ok">${I.ok} Tudo certo. A loja está publicada e completa.</p>`}</section>
+<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button><button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
+<p class="a-nota">Última alteração: ${D.atualizado ? new Date(D.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nenhuma ainda'}${publicado && publicado.atualizado ? ' · publicado em ' + new Date(publicado.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</p>`;
+}
+
+/* ---------- produtos ---------- */
+let PF = { q: '', cat: '' };
+function telaProdutos() {
+  const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const l = D.produtos.filter(p => (!PF.cat || p.c === PF.cat) && (!PF.q || norm(p.n + ' ' + p.s).includes(norm(PF.q))));
+  $('amain').innerHTML = head('Produtos', `${D.produtos.length} cadastrados · ${D.produtos.filter(p => p.ativo !== false).length} aparecendo na loja`, `<button class="btn acc sm" data-novo-prod>${I.plus}Novo produto</button>`) + `
+<div class="a-bar"><label class="search solo">${I.search}<input id="pq" placeholder="Buscar produto" value="${esc(PF.q)}" autocomplete="off"></label>
+<div class="sel"><select id="pcat" aria-label="Categoria"><option value="">Todas as categorias</option>${CATS.map(c => `<option value="${c.k}" ${PF.cat === c.k ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></div></div>
+<div class="a-list" id="plist">${l.length ? l.map(p => `<div class="a-row ${p.ativo === false ? 'off' : ''}">
+<button class="a-th" data-ed-prod="${p.id}" aria-label="Editar ${esc(p.n)}">${thumb(p)}</button>
+<button class="a-inf" data-ed-prod="${p.id}"><b>${esc(p.n)}</b><small>${esc(catName(p.c))}${p.top ? ' · Mais vendido' : ''}${p.ativo === false ? ' · Escondido' : ''}</small></button>
+<div class="a-pr"><b>${brl(p.p)}</b>${+p.o > +p.p ? `<s>${brl(p.o)}</s>` : ''}</div>
+${sw(`data-ativo="${p.id}" aria-label="Mostrar na loja"`, p.ativo !== false)}
+<div class="a-ic"><button class="ib" data-ed-prod="${p.id}" aria-label="Editar">${I.edit}</button><button class="ib" data-dup="${p.id}" aria-label="Duplicar">${I.copy}</button><button class="ib" data-del-prod="${p.id}" aria-label="Excluir">${I.del}</button></div></div>`).join('') : '<p class="a-vazio">Nenhum produto encontrado.</p>'}</div>`;
+  $('pq').oninput = e => { PF.q = e.target.value; const pos = e.target.selectionStart; telaProdutos(); $('pq').focus(); $('pq').setSelectionRange(pos, pos); };
+  $('pcat').onchange = e => { PF.cat = e.target.value; telaProdutos(); };
+}
+const P_ = id => D.produtos.find(p => String(p.id) === String(id));
+const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), 0) + 1;
+
+let ED = null; // item em edição (cópia)
+function abrirEditor(html) { if (html != null) $('editor').innerHTML = html; $('editor').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); setTimeout(() => $('editor').querySelector('input,textarea')?.focus(), 80); }
+function fecharEditor() { $('editor').classList.remove('on'); $('veu').classList.remove('on'); document.body.classList.remove('lock'); ED = null; }
+const edHead = t => `<div class="gh"><b>${t}</b><button class="ib" data-fechar aria-label="Fechar">${I.close}</button></div>`;
+
+function editarProduto(id) {
+  const p = id ? P_(id) : null;
+  const c0 = CATS[0];
+  ED = p ? clone(p) : { id: novoId(), n: '', s: '', c: c0.k, a: c0.a, m: ['Universal'], p: 0, v: 0, d: 0, cores: [[c0.c[0], c0.c[1], '']], novo: true };
+  desenharProduto();
+  abrirEditor();
+}
+function desenharProduto() {
+  const p = ED;
+  $('editor').innerHTML = edHead(p.novo ? 'Novo produto' : 'Editar produto') + `<form class="f a-form" id="fprod">
+<div class="a-foto"><div class="a-prev" id="pprev">${thumb(p)}</div><div><b>Foto do produto</b><p class="hint">Quadrada fica melhor. Sem foto, a loja mostra a ilustração.</p>
+<div class="a-fbtn"><label class="btn ghost sm">${I.img}${p.foto ? 'Trocar foto' : 'Enviar foto'}<input type="file" accept="image/*" id="pfoto" hidden></label>${p.foto ? '<button type="button" class="btn link" data-semfoto>Remover foto</button>' : ''}</div></div></div>
+<label for="pn">Nome</label><input id="pn" required maxlength="80" value="${esc(p.n)}" placeholder="Ex.: Capa MagSafe Silicone">
+<label for="ps">Frase curta</label><input id="ps" maxlength="90" value="${esc(p.s)}" placeholder="Ex.: Toque macio, ímã forte">
+<div class="two"><div><label for="pc">Categoria</label><div class="sel"><select id="pc">${CATS.map(c => `<option value="${c.k}" ${p.c === c.k ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></div></div>
+<div><label for="pa">Ilustração</label><div class="sel"><select id="pa">${ARTES.map(([k, n]) => `<option value="${k}" ${p.a === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div></div>
+<div class="two"><div><label for="pp">Preço (R$)</label><input id="pp" inputmode="decimal" required value="${fmt(p.p)}" placeholder="89,90"></div>
+<div><label for="po">Preço antigo (R$)</label><input id="po" inputmode="decimal" value="${fmt(p.o)}" placeholder="Opcional, para oferta"></div></div>
+<p class="hint" id="pdesc"></p>
+<label>Compatível com</label><div class="chips" id="pm">${MARCAS.map(m => `<button type="button" class="${p.m.includes(m) ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
+<label>Cores</label><div class="a-cores" id="pcores">${p.cores.map((c, i) => `<div class="a-cor"><input type="color" value="${esc(c[0])}" data-cor-hex="${i}" aria-label="Cor ${i + 1}"><input value="${esc(c[2] || '')}" data-cor-nome="${i}" placeholder="Nome da cor" maxlength="24">${p.cores.length > 1 ? `<button type="button" class="ib" data-cor-del="${i}" aria-label="Remover cor">${I.close}</button>` : ''}</div>`).join('')}
+<button type="button" class="btn ghost sm" data-cor-add>${I.plus}Adicionar cor</button></div>
+<div class="a-sws">${sw('id="ptop"', p.top, 'Mostrar em "Mais vendidos"')}${sw('id="pnovo"', (+p.d || 0) <= 7, 'Mostrar em "Lançamentos" primeiro')}${sw('id="pativo"', p.ativo !== false, 'Aparecer na loja')}</div>
+<div class="a-ft">${p.novo ? '' : `<button type="button" class="btn ghost" data-del-prod="${p.id}">Excluir</button>`}<button class="btn pri" type="submit">${p.novo ? 'Cadastrar produto' : 'Salvar alterações'}</button></div></form>`;
+  ligarProduto();
+}
+function lerFormProduto() {
+  const p = ED;
+  p.n = $('pn').value.trim(); p.s = $('ps').value.trim(); p.c = $('pc').value; p.a = $('pa').value;
+  p.p = num($('pp').value); const o = num($('po').value); if (o > p.p) p.o = o; else delete p.o;
+  if ($('ptop').checked) p.top = 1; else delete p.top;
+  p.d = $('pnovo').checked ? Math.min(+p.d || 0, 7) : Math.max(+p.d || 0, 30);
+  if ($('pativo').checked) delete p.ativo; else p.ativo = false;
+  document.querySelectorAll('[data-cor-hex]').forEach(i => { const c = p.cores[+i.dataset.corHex]; c[0] = i.value; });
+  document.querySelectorAll('[data-cor-nome]').forEach(i => { const c = p.cores[+i.dataset.corNome]; c[2] = i.value.trim(); });
+}
+function ligarProduto() {
+  const desc = () => { const p = num($('pp').value), o = num($('po').value); $('pdesc').textContent = o > p && p > 0 ? `Oferta: ${Math.round((1 - p / o) * 100)}% de desconto. No Pix sai por ${brl(p * .95)}.` : p ? `No Pix sai por ${brl(p * .95)} · ou 10x de ${brl(p / 10)}.` : ''; };
+  $('pp').oninput = $('po').oninput = desc; desc();
+  $('pc').onchange = () => { const c = CATS.find(x => x.k === $('pc').value); if (c && !ED.foto) { $('pa').value = c.a; ED.a = c.a; $('pprev').innerHTML = thumb(ED); } };
+  $('pa').onchange = () => { ED.a = $('pa').value; $('pprev').innerHTML = thumb(ED); };
+  $('pfoto').onchange = async e => { lerFormProduto(); try { ED.foto = await lerFoto(e.target.files[0]); desenharProduto(); } catch (x) { toast('Não foi possível ler esta imagem'); } };
+  $('fprod').onsubmit = e => {
+    e.preventDefault(); lerFormProduto(); const p = ED;
+    if (!p.n) { toast('Escreva o nome do produto'); $('pn').focus(); return; }
+    if (!(p.p > 0)) { toast('Informe o preço'); $('pp').focus(); return; }
+    if (!p.m.length) p.m = ['Universal'];
+    const eraNovo = p.novo; delete p.novo;
+    const i = D.produtos.findIndex(x => String(x.id) === String(p.id));
+    const antes = i >= 0 ? D.produtos[i] : null;
+    if (i >= 0) D.produtos[i] = p; else D.produtos.unshift(p);
+    if (!salvar(eraNovo ? 'Produto cadastrado' : 'Alterações salvas')) { if (antes) D.produtos[i] = antes; else D.produtos.shift(); return; }
+    fecharEditor(); telaProdutos();
+  };
+}
+
+/* ---------- serviços da assistência ---------- */
+function telaServicos() {
+  $('amain').innerHTML = head('Assistência técnica', 'Serviços, preços "a partir de" e prazos que aparecem na página de assistência.', `<button class="btn acc sm" data-novo-serv>${I.plus}Novo serviço</button>`) + `
+<div class="a-list">${D.servicos.map((s, i) => `<div class="a-row ${s.ativo === false ? 'off' : ''}"><button class="a-inf" data-ed-serv="${i}"><b>${esc(s.n)}</b><small>${esc(s.d)} · ${esc(s.t)}</small></button>
+<div class="a-pr"><b>${+s.p ? brl(s.p) : 'Grátis'}</b>${+s.p ? '<small>a partir de</small>' : ''}</div>${sw(`data-serv-ativo="${i}" aria-label="Mostrar na loja"`, s.ativo !== false)}
+<div class="a-ic"><button class="ib" data-mover="servicos:${i}:-1" aria-label="Subir" ${i ? '' : 'disabled'}>${I.up}</button><button class="ib" data-mover="servicos:${i}:1" aria-label="Descer" ${i < D.servicos.length - 1 ? '' : 'disabled'}>${I.down}</button><button class="ib" data-ed-serv="${i}" aria-label="Editar">${I.edit}</button></div></div>`).join('') || '<p class="a-vazio">Nenhum serviço cadastrado.</p>'}</div>`;
+}
+function editarServico(i) {
+  const novo = i == null, s = novo ? { k: '', n: '', d: '', p: 0, t: '' } : clone(D.servicos[i]);
+  abrirEditor(edHead(novo ? 'Novo serviço' : 'Editar serviço') + `<form class="f a-form" id="fserv">
+<label for="sn">Nome do serviço</label><input id="sn" required maxlength="60" value="${esc(s.n)}" placeholder="Ex.: Troca de tela">
+<label for="sd">Descrição</label><textarea id="sd" maxlength="140" placeholder="O que está incluído">${esc(s.d)}</textarea>
+<div class="two"><div><label for="sp">A partir de (R$)</label><input id="sp" inputmode="decimal" value="${fmt(s.p)}" placeholder="0 = grátis"></div>
+<div><label for="st">Prazo</label><input id="st" maxlength="30" value="${esc(s.t)}" placeholder="Ex.: em até 1 h"></div></div>
+<div class="a-ft">${novo ? '' : `<button type="button" class="btn ghost" data-del-serv="${i}">Excluir</button>`}<button class="btn pri" type="submit">${novo ? 'Cadastrar serviço' : 'Salvar alterações'}</button></div></form>`);
+  $('fserv').onsubmit = e => {
+    e.preventDefault();
+    s.n = $('sn').value.trim(); s.d = $('sd').value.trim(); s.p = num($('sp').value); s.t = $('st').value.trim();
+    if (!s.n) { toast('Escreva o nome do serviço'); return; }
+    if (!s.k) { let k = s.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'servico'; let n = k, j = 2; while (D.servicos.some(x => x.k === n)) n = k + '-' + j++; s.k = n; }
+    if (novo) D.servicos.push(s); else D.servicos[i] = s;
+    salvar(novo ? 'Serviço cadastrado' : 'Alterações salvas'); fecharEditor(); telaServicos();
+  };
+}
+
+/* ---------- banners ---------- */
+function acaoBanner(s) { return s.open ? 'produto:' + s.open : s.loja ? 'loja:' + s.loja : 'go:' + (s.go || 'assistencia'); }
+function nomeAcao(s) { const a = acaoBanner(s), [t, v] = a.split(':'); const pr = P_(v); return t === 'produto' ? 'Abre: ' + (pr ? pr.n + (pr.ativo === false ? ' (escondido da loja!)' : '') : 'produto removido') : t === 'loja' ? 'Abre: ' + (v === 'todas' ? 'todos os produtos' : catName(v)) : 'Abre: assistência técnica'; }
+function telaBanners() {
+  $('amain').innerHTML = head('Banners da capa', 'Os destaques que giram no topo da página inicial. Use de 1 a 5.', D.slides.length < 5 ? `<button class="btn acc sm" data-novo-banner>${I.plus}Novo banner</button>` : '') + `
+<div class="a-bans">${D.slides.map((s, i) => `<article class="a-ban"><div class="a-ban-art">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div>
+<div class="a-ban-txt"><span class="kick">${esc(s.k)}</span><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p><small>${esc(s.cta)} · ${esc(nomeAcao(s))}</small></div>
+<div class="a-ic"><button class="ib" data-mover="slides:${i}:-1" aria-label="Subir" ${i ? '' : 'disabled'}>${I.up}</button><button class="ib" data-mover="slides:${i}:1" aria-label="Descer" ${i < D.slides.length - 1 ? '' : 'disabled'}>${I.down}</button><button class="ib" data-ed-banner="${i}" aria-label="Editar">${I.edit}</button><button class="ib" data-del-banner="${i}" aria-label="Excluir" ${D.slides.length > 1 ? '' : 'disabled'}>${I.del}</button></div></article>`).join('')}</div>`;
+}
+function editarBanner(i) {
+  const novo = i == null; ED = novo ? { k: 'Novidade', t: '', d: '', cta: 'Ver mais', loja: 'todas', a: 'buds', c: ['#f1f2ef', '#1fb5a8'] } : clone(D.slides[i]); ED.__i = i;
+  desenharBanner();
+}
+function desenharBanner() {
+  const s = ED, novo = s.__i == null, acao = acaoBanner(s);
+  const opts = [['go:assistencia', 'Página de assistência técnica'], ['loja:todas', 'Todos os produtos'], ['loja:ofertas', 'Ofertas'], ...CATS.map(c => ['loja:' + c.k, 'Categoria: ' + c.n]), ...D.produtos.filter(p => p.ativo !== false).map(p => ['produto:' + p.id, 'Produto: ' + p.n])];
+  abrirEditor(edHead(novo ? 'Novo banner' : 'Editar banner') + `<form class="f a-form" id="fban">
+<div class="a-foto"><div class="a-prev dark" id="bprev">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div><div><b>Imagem</b><p class="hint">Use uma foto ou escolha uma ilustração.</p>
+<div class="a-fbtn"><label class="btn ghost sm">${I.img}${s.foto ? 'Trocar foto' : 'Enviar foto'}<input type="file" accept="image/*" id="bfoto" hidden></label>${s.foto ? '<button type="button" class="btn link" data-semfoto-b>Remover foto</button>' : ''}</div></div></div>
+${s.foto ? '' : `<div class="two"><div><label for="ba">Ilustração</label><div class="sel"><select id="ba">${ARTES.map(([k, n]) => `<option value="${k}" ${s.a === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+<div><label>Cores</label><div class="a-cor"><input type="color" id="bc0" value="${esc(s.c[0])}" aria-label="Cor principal"><input type="color" id="bc1" value="${esc(s.c[1])}" aria-label="Cor de destaque"></div></div></div>`}
+<label for="bk">Selo</label><input id="bk" maxlength="24" value="${esc(s.k)}" placeholder="Ex.: Novo, Oferta">
+<label for="bt">Título</label><input id="bt" required maxlength="60" value="${esc(s.t)}" placeholder="Ex.: Som que acompanha você.">
+<label for="bd">Texto</label><textarea id="bd" maxlength="140">${esc(s.d)}</textarea>
+<div class="two"><div><label for="bcta">Texto do botão</label><input id="bcta" required maxlength="24" value="${esc(s.cta)}"></div>
+<div><label for="bac">Ao tocar no botão</label><div class="sel"><select id="bac">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === acao ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div></div>
+<div class="a-ft">${novo ? '' : `<button type="button" class="btn ghost" data-del-banner="${s.__i}" ${D.slides.length > 1 ? '' : 'disabled'}>Excluir</button>`}<button class="btn pri" type="submit">${novo ? 'Adicionar banner' : 'Salvar alterações'}</button></div></form>`);
+  const ler = () => { s.k = $('bk').value.trim(); s.t = $('bt').value.trim(); s.d = $('bd').value.trim(); s.cta = $('bcta').value.trim();
+    const [t, v] = $('bac').value.split(':'); delete s.open; delete s.loja; delete s.go; if (t === 'produto') s.open = +v || v; else if (t === 'loja') s.loja = v; else s.go = v;
+    if ($('ba')) { s.a = $('ba').value; s.c = [$('bc0').value, $('bc1').value]; } };
+  const prev = () => { if (!s.foto) { ler(); $('bprev').innerHTML = art(s.a, s.c); } };
+  if ($('ba')) { $('ba').onchange = prev; $('bc0').oninput = prev; $('bc1').oninput = prev; }
+  $('bfoto').onchange = async e => { ler(); try { s.foto = await lerFoto(e.target.files[0], 900); desenharBanner(); } catch (x) { toast('Não foi possível ler esta imagem'); } };
+  $('fban').onsubmit = e => {
+    e.preventDefault(); ler(); if (!s.t) { toast('Escreva o título'); return; }
+    const i = s.__i; delete s.__i;
+    if (i == null) D.slides.push(s); else D.slides[i] = s;
+    salvar(i == null ? 'Banner adicionado' : 'Alterações salvas'); fecharEditor(); telaBanners();
+  };
+}
+
+/* ---------- dados da loja ---------- */
+function telaLoja() {
+  const L = D.loja;
+  $('amain').innerHTML = head('Dados da loja', 'Contatos, redes sociais e regras de frete e parcelamento.') + `
+<form class="f a-form a-panel" id="floja">
+<label for="ln">Nome da loja</label><input id="ln" maxlength="60" value="${esc(L.nome)}">
+<label for="lw">WhatsApp</label><input id="lw" inputmode="tel" value="${esc(L.whatsapp)}" placeholder="Ex.: 11 99999-9999"><p class="hint">Os pedidos de orçamento da assistência abrem direto nesta conversa.</p>
+<div class="two"><div><label for="li">Instagram</label><input id="li" value="${esc(L.instagram)}" placeholder="@almapacessorios"></div>
+<div><label for="lf">Facebook (link da página)</label><input id="lf" inputmode="url" value="${esc(L.facebook)}" placeholder="https://facebook.com/..."></div></div>
+<div class="two"><div><label for="lfg">Frete grátis acima de (R$)</label><input id="lfg" inputmode="decimal" value="${fmt(L.freteGratis)}"></div>
+<div><label for="lpa">Parcelas sem juros</label><div class="sel"><select id="lpa">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option ${+L.parcelas === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div></div>
+<div class="a-ft"><button class="btn pri" type="submit">Salvar dados da loja</button></div></form>`;
+  $('floja').onsubmit = e => {
+    e.preventDefault();
+    let w = $('lw').value.replace(/\D/g, ''); if (w && w.length <= 11) w = '55' + w;
+    if (w && (w.length < 12 || w.length > 13)) { toast('Confira o WhatsApp: DDD + número'); $('lw').focus(); return; }
+    let f = $('lf').value.trim(); if (f && !/^https?:\/\//i.test(f)) f = 'https://' + f;
+    Object.assign(L, { nome: $('ln').value.trim() || 'Almap Acessórios', whatsapp: w, instagram: $('li').value.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, ''), facebook: f, freteGratis: num($('lfg').value), parcelas: +$('lpa').value });
+    salvar('Dados da loja salvos'); telaLoja();
+  };
+}
+
+/* ---------- publicar ---------- */
+function baixar(nome, texto, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function telaPublicar() {
+  const pend = pendente(), kb = Math.round(new Blob([JSON.stringify(limpo())]).size / 1024);
+  $('amain').innerHTML = head('Publicar no site', 'Suas alterações ficam salvas neste aparelho até você publicar.') + `
+<div class="a-pub"><div class="a-estado ${pend ? 'pend' : ''}"><i>${pend ? I.warn : I.ok}</i><div><b>${pend ? 'Há alterações não publicadas' : 'O site está em dia com o painel'}</b><span>${pend ? 'Veja a prévia e, se estiver tudo certo, publique.' : 'Nada novo para publicar.'}</span></div></div>
+<ol class="a-passos"><li><b>Confira a prévia</b><p>Abre a loja com as suas alterações. Só você vê, neste aparelho.</p><button class="btn ghost sm" data-previa>${I.eye}Ver prévia na loja</button></li>
+<li><b>Baixe o arquivo de dados</b><p>Gera o arquivo <code>dados.js</code> (${kb} KB) com tudo o que está no painel.</p><button class="btn acc sm" data-baixar>Baixar dados.js</button></li>
+<li><b>Envie para o site</b><p>No Cloudflare, abra o projeto <b>almap</b>, crie um novo envio (New deployment) com a pasta do site e troque o <code>dados.js</code> antigo pelo que você baixou. Em 1 minuto a loja mostra as mudanças.</p><button class="btn ghost sm" data-ja-enviei>Já enviei, marcar como publicado</button></li></ol></div>
+<section class="a-sec"><h2>Cópia de segurança</h2><p class="a-nota">Guarde uma cópia ou leve o painel para outro aparelho.</p>
+<div class="a-atalhos"><button class="btn ghost sm" data-backup>Baixar cópia</button><label class="btn ghost sm">Restaurar cópia<input type="file" accept=".json,application/json" id="restaurar" hidden></label></div></section>
+<section class="a-sec"><h2>Desfazer</h2><div class="a-atalhos">${pend ? '<button class="btn ghost sm" data-descartar>Descartar alterações não publicadas</button>' : ''}<button class="btn ghost sm" data-exemplos>Voltar aos produtos de exemplo</button>${SENHA_ATIVA ? '<button class="btn ghost sm" data-trocar-senha>Trocar senha do painel</button>' : ''}</div></section>`;
+  $('restaurar').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const x = JSON.parse(r.result); if (!Array.isArray(x.produtos)) throw 0; modal('Restaurar cópia?', `A cópia tem ${x.produtos.length} produtos e vai substituir o que está no painel agora.`, () => { D = { ...base(), ...x }; salvar('Cópia restaurada'); telaPublicar(); }, 'Restaurar'); } catch (y) { toast('Este arquivo não é uma cópia do painel'); } }; r.readAsText(f); };
+}
+function gerarDadosJs() {
+  const d = limpo();
+  return '/* Dados publicados pelo painel administrativo da Almap (admin.html). Gerado em ' + new Date().toLocaleString('pt-BR') + '.\n   Não edite à mão: use o painel e baixe um novo arquivo. */\nwindow.ALMAP_DADOS = ' + JSON.stringify(d) + ';\n';
+}
+
+const TELAS = { resumo: telaResumo, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
+
+/* ---------- cliques ---------- */
+document.addEventListener('click', e => {
+  if (e.target.id === 'veu') { fecharEditor(); return; }
+  const t = e.target.closest('button,[data-tab]'); if (!t || t.disabled) return; const d = t.dataset;
+  if (d.tab) { irAba(d.tab); return; }
+  if ('fechar' in d) { fecharEditor(); return; }
+  if ('novoProd' in d) { editarProduto(null); return; }
+  if (d.edProd) { editarProduto(d.edProd); return; }
+  if (d.dup) { const p = clone(P_(d.dup)); p.id = novoId(); p.n += ' (cópia)'; p.ativo = false; D.produtos.splice(D.produtos.indexOf(P_(d.dup)) + 1, 0, p); salvar('Cópia criada, escondida da loja'); telaProdutos(); return; }
+  if (d.delProd) { const p = P_(d.delProd); modal('Excluir produto?', `"${p.n}" sai da loja e do painel. Se quiser só tirar da loja por um tempo, use o botão "Aparecer na loja".`, () => { D.produtos = D.produtos.filter(x => x !== p); D.slides.forEach(s => { if (String(s.open) === String(p.id)) { delete s.open; s.loja = p.c; } }); salvar('Produto excluído'); fecharEditor(); telaProdutos(); }, 'Excluir'); return; }
+  if (d.pm) { const m = d.pm; ED.m = ED.m.includes(m) ? ED.m.filter(x => x !== m) : [...ED.m.filter(x => m === 'Universal' ? false : x !== 'Universal'), m]; t.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', ED.m.includes(b.dataset.pm))); return; }
+  if ('corAdd' in d) { lerFormProduto(); const c = CATS.find(x => x.k === ED.c) || CATS[0]; ED.cores.push(['#1d1f1e', c.c[1], '']); desenharProduto(); return; }
+  if (d.corDel) { lerFormProduto(); ED.cores.splice(+d.corDel, 1); desenharProduto(); return; }
+  if ('semfoto' in d) { lerFormProduto(); delete ED.foto; desenharProduto(); return; }
+  if ('semfotoB' in d) { delete ED.foto; desenharBanner(); return; }
+  if ('novoServ' in d) { editarServico(null); return; }
+  if (d.edServ) { editarServico(+d.edServ); return; }
+  if (d.delServ) { const s = D.servicos[+d.delServ]; modal('Excluir serviço?', `"${s.n}" sai da página de assistência.`, () => { D.servicos.splice(+d.delServ, 1); salvar('Serviço excluído'); fecharEditor(); telaServicos(); }, 'Excluir'); return; }
+  if ('novoBanner' in d) { editarBanner(null); return; }
+  if (d.edBanner) { editarBanner(+d.edBanner); return; }
+  if (d.delBanner) { modal('Excluir banner?', 'Ele deixa de aparecer na capa da loja.', () => { D.slides.splice(+d.delBanner, 1); salvar('Banner excluído'); fecharEditor(); telaBanners(); }, 'Excluir'); return; }
+  if (d.mover) { const [k, i, dd] = d.mover.split(':'), a = D[k], j = +i + +dd; [a[+i], a[j]] = [a[j], a[+i]]; salvar(); TELAS[aba](); return; }
+  if ('previa' in d) { if (!salvar()) return; localStorage.setItem('almap.previa', '1'); window.open('./#/inicio', '_blank'); return; }
+  if ('baixar' in d) { baixar('dados.js', gerarDadosJs(), 'text/javascript'); toast('Arquivo dados.js baixado'); return; }
+  if ('jaEnviei' in d) { modal('Marcar como publicado?', 'Faça isso só depois de enviar o novo dados.js para o site. Depois, abra a loja e confira.', () => { localStorage.setItem('almap.admin.publicado', JSON.stringify(limpo())); localStorage.removeItem('almap.previa'); toast('Marcado como publicado'); location.reload(); }, 'Marcar'); return; }
+  if ('backup' in d) { baixar('almap-painel-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(limpo(), null, 1), 'application/json'); return; }
+  if ('descartar' in d) { modal('Descartar alterações?', 'O painel volta a ficar igual ao que está publicado no site.', () => { D = base(); localStorage.removeItem(K_DADOS); localStorage.removeItem('almap.previa'); $('pend').hidden = true; toast('Alterações descartadas'); telaPublicar(); }, 'Descartar'); return; }
+  if ('exemplos' in d) { modal('Voltar aos exemplos?', 'Todos os produtos, serviços e banners do painel voltam a ser os de exemplo. Os dados da loja (contatos) ficam como estão.', () => { const L = D.loja; D = clone({ loja: L, produtos: PADRAO.produtos, servicos: PADRAO.servicos, slides: PADRAO.slides }); salvar('Exemplos restaurados'); telaPublicar(); }, 'Voltar aos exemplos'); return; }
+  if ('trocarSenha' in d) { modal('Trocar senha?', 'Você vai sair do painel e criar uma senha nova neste aparelho.', () => { localStorage.removeItem(K_SENHA); sessionStorage.removeItem(K_SESSAO); telaEntrar(); }, 'Trocar senha'); return; }
+});
+document.addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (d.ativo) { const p = P_(d.ativo); if (e.target.checked) delete p.ativo; else p.ativo = false; salvar(e.target.checked ? 'Produto aparece na loja' : 'Produto escondido da loja'); telaProdutos(); }
+  if (d.servAtivo) { const s = D.servicos[+d.servAtivo]; if (e.target.checked) delete s.ativo; else s.ativo = false; salvar(e.target.checked ? 'Serviço aparece na loja' : 'Serviço escondido da loja'); telaServicos(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('modal').classList.contains('on')) $('mno').click(); else fecharEditor(); } });
+addEventListener('hashchange', () => { if (!$('painel').hidden) irAba(location.hash.slice(2)); });
+
+const s = sessionStorage.getItem(K_SESSAO);
+$('sair').hidden = !SENHA_ATIVA;
+if (!SENHA_ATIVA || (s && s === localStorage.getItem(K_SENHA))) abrirPainel(); else telaEntrar();
+})();
