@@ -137,8 +137,9 @@ function telaResumo() {
   $('amain').innerHTML = head('Olá, lojista', 'Tudo o que aparece na loja Almap se edita por aqui.') + `
 <div class="a-tiles">${tile(at.length, at.length === 1 ? 'produto à venda' : 'produtos à venda', 'produtos')}${tile(of.length, of.length === 1 ? 'produto em oferta' : 'produtos em oferta', 'produtos')}
 ${tile(D.servicos.filter(s => s.ativo !== false).length, 'serviços de assistência', 'servicos')}${tile(D.slides.length, D.slides.length === 1 ? 'banner na capa' : 'banners na capa', 'banners')}</div>
+${V.secaoAgenda()}
 <section class="a-sec"><h2>Pendências</h2>${avisos.length ? `<ul class="a-avisos">${avisos.map(([t, a]) => `<li><i>${I.warn}</i><span>${esc(t)}</span><button class="btn ghost sm" data-tab="${a}">Resolver</button></li>`).join('')}</ul>` : `<p class="a-ok">${I.ok} Tudo certo. A loja está publicada e completa.</p>`}</section>
-<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button><button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
+<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button>${V.botaoCalculadora()}<button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
 <p class="a-nota">Última alteração: ${D.atualizado ? new Date(D.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nenhuma ainda'}${publicado && publicado.atualizado ? ' · publicado em ' + new Date(publicado.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</p>`;
 }
 
@@ -160,7 +161,7 @@ ${sw(`data-ativo="${p.id}" aria-label="Mostrar na loja"`, p.ativo !== false)}
   $('pcat').onchange = e => { PF.cat = e.target.value; telaProdutos(); };
 }
 const P_ = id => D.produtos.find(p => String(p.id) === String(id));
-const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), 0) + 1;
+const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), V.maiorProduto()) + 1;
 
 let ED = null; // item em edição (cópia)
 function abrirEditor(html) { if (html != null) $('editor').innerHTML = html; $('editor').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); setTimeout(() => $('editor').querySelector('input,textarea')?.focus(), 80); }
@@ -331,7 +332,16 @@ function gerarDadosJs() {
   return '/* Dados publicados pelo painel administrativo da Almap (admin.html). Gerado em ' + new Date().toLocaleString('pt-BR') + '.\n   Não edite à mão: use o painel e baixe um novo arquivo. */\nwindow.ALMAP_DADOS = ' + JSON.stringify(d) + ';\n';
 }
 
-const TELAS = { resumo: telaResumo, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
+function mudarPreco(id, preco) {
+  const p = P_(id); if (!p) return false;
+  const antes = { p: p.p, o: p.o }; p.p = preco; if (!(+p.o > preco)) delete p.o;
+  if (salvar()) return true;
+  p.p = antes.p; if (antes.o != null) p.o = antes.o; return false;
+}
+/* agenda de vendas, caixa e calculadora: ver vendas.js (os dados ficam fora do dados.js) */
+const V = window.ALMAP_VENDAS({ $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, dados: () => D, mudarPreco, redesenhar: () => TELAS[aba]() });
+
+const TELAS = { resumo: telaResumo, caixa: V.telaCaixa, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
 
 /* ---------- cliques ---------- */
 document.addEventListener('click', e => {

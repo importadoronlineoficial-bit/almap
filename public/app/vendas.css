@@ -1,0 +1,107 @@
+/* Almap — agenda de vendas, caixa e calculadora. Usa as cores de style.css. */
+.v-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.a-sec .v-cab h2{margin:0}
+.v-cab .btn svg{width:17px;height:17px}
+.v-mes{display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.v-mes b{font-size:17px;font-weight:600;letter-spacing:-.02em;min-width:150px;text-align:center}
+.v-mes .ib:hover{background:var(--fill)}
+.v-mes .btn{margin-left:auto}
+
+/* calendário */
+.v-agenda{display:grid;gap:12px}
+.v-cal,.v-lado{background:var(--surf);border-radius:var(--r-l);box-shadow:inset 0 0 0 1px var(--hair);padding:12px}
+.v-sem,.v-grade{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.v-sem span{text-align:center;font:500 11px/1 var(--fm);color:var(--mut);padding:6px 0 8px}
+.v-dia{height:54px;border-radius:var(--r-m);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.v-dia:hover{background:var(--fill)}
+.v-dia span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:14.5px;font-weight:500}
+.v-dia small{font-size:10.5px;line-height:1;color:var(--lime-hi)}
+.v-dia small b,.v-dia small u{display:none}
+.v-dia small em{font-style:normal;font-weight:600}
+.v-dia.hoje span{box-shadow:inset 0 0 0 1.5px var(--ink-2);color:var(--ink)}
+.v-dia.vendeu span{background:var(--lime);color:var(--on-lime);font-weight:700;box-shadow:var(--glow)}
+.v-dia.vendeu.hoje span{box-shadow:0 0 0 2px var(--surf),0 0 0 3.5px var(--ink),0 0 18px rgba(30,155,255,.6)}
+.v-dia.aberto{background:var(--fill-2);box-shadow:inset 0 0 0 1px rgba(92,187,255,.5)}
+
+/* vendas do dia */
+.v-lado{padding:18px 16px;align-self:start}
+.v-lado-h h3{font-size:18px}
+.v-lado-h p{color:var(--ink-2);font-size:14px;margin-top:5px}
+.v-lado-h b{color:var(--lime-hi);font-weight:600}
+.v-lado>.btn{margin-top:14px;width:100%}
+.v-lado>.btn svg{width:17px;height:17px}
+.v-nada{color:var(--mut);font-size:14px;padding:12px 0 2px}
+.v-lista{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.v-lista button{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px;border-radius:var(--r-m);background:var(--fill)}
+.v-lista button:hover{background:var(--fill-2)}
+.v-lista time{font:500 13px/1.45 var(--fm);color:var(--lime-hi)}
+.v-lista time em{display:block;font-style:normal;color:var(--mut);font-size:12px}
+.v-lista b{display:block;font-weight:500;font-size:14px;line-height:1.35}
+.v-lista small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.v-lista small:empty{display:none}
+.v-lista strong{font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v-mov .ent time,.v-mov .ent strong{color:var(--ink-2)}
+
+/* caixa */
+.v-tiles .a-tile{cursor:default;justify-content:space-between}
+.v-tiles .a-tile b{font-size:clamp(19px,5.6vw,25px);line-height:1.15;overflow-wrap:anywhere}
+.v-tiles .a-tile b.v-nome{font-size:17px;letter-spacing:-.02em;line-height:1.25}
+.v-aviso{margin-top:10px!important}
+.v-perto{margin-top:12px}
+.v-tab{background:var(--surf);border-radius:var(--r-l);box-shadow:inset 0 0 0 1px var(--hair);padding:4px 16px;overflow-x:auto}
+.v-tab table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.v-tab th,.v-tab td{padding:12px 0 12px 14px;text-align:right;white-space:nowrap;font-weight:500;vertical-align:top}
+.v-tab th:first-child{text-align:left;padding-left:0;white-space:normal;min-width:130px}
+.v-tab thead th{font-size:12px;color:var(--mut);padding-bottom:6px}
+.v-tab tbody tr+tr>*{border-top:1px solid var(--hair)}
+.v-tab small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+.v-tab th i{display:block;height:3px;border-radius:3px;margin-top:7px;background:var(--lime);box-shadow:0 0 10px rgba(30,155,255,.7)}
+
+/* calculadora */
+.v-conta{margin-top:22px;padding:18px;border-radius:var(--r-l);background:var(--solid);box-shadow:inset 0 0 0 1px rgba(92,187,255,.4),0 0 30px -12px rgba(30,155,255,.8)}
+.v-conta>small{display:block;font-size:13px;color:var(--ink-2)}
+.v-conta>strong{display:block;font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.04em;color:var(--lime-hi);text-shadow:0 0 16px rgba(30,155,255,.6);overflow-wrap:anywhere}
+.v-conta dl{margin:12px 0;font-size:14.5px;font-variant-numeric:tabular-nums}
+.v-conta dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.v-conta dt{color:var(--ink-2)}
+.v-conta dd{margin:0;white-space:nowrap}
+.v-conta .lu *{color:var(--ink);font-weight:600}
+.v-conta p{font-size:13.5px;color:var(--ink-2)}
+
+/* formulários */
+.f .v-item{border:0;margin:18px 0 10px;padding:4px 14px 14px;border-radius:var(--r-l);background:var(--fill)}
+.v-item-h{display:flex;align-items:center;justify-content:space-between;min-height:42px}
+.f .v-item-h label{margin:0}
+.v-tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.f .v-tres label{font-size:12.5px;margin-top:12px;white-space:nowrap}
+.f .v-tres input{padding:0 12px}
+.f .sel select{width:100%}
+.v-ft{align-items:center}
+.v-ft p{margin-right:auto;font-size:13px;color:var(--mut)}
+.v-ft p b{display:block;font-size:19px;font-weight:600;color:var(--ink);letter-spacing:-.02em}
+.f input::-webkit-calendar-picker-indicator{filter:none}
+
+.a-acts{flex-wrap:wrap}
+
+@media(max-width:639px){
+  .a-nav button{font-size:9.5px;letter-spacing:-.02em}
+  .v-tab thead{display:none}
+  .v-tab table,.v-tab tbody{display:block}
+  .v-tab tr{display:grid;grid-template-columns:.7fr .6fr 1.2fr 1.2fr;gap:8px;padding:12px 0}
+  .v-tab tbody tr+tr{border-top:1px solid var(--hair)}
+  .v-tab tbody tr+tr>*{border:0}
+  .v-tab tbody th{grid-column:1/-1}
+  .v-tab th,.v-tab td{padding:0;text-align:left;font-size:13.5px}
+  .v-tab td::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--mut)}
+}
+@media(min-width:1000px){
+  .v-agenda{grid-template-columns:1fr 300px}
+  .v-cal{padding:18px}
+  .v-sem span{text-align:left;padding-left:10px}
+  .v-dia{height:84px;align-items:stretch;justify-content:flex-start;padding:6px;gap:5px}
+  .v-dia span{width:30px;height:30px}
+  .v-dia small{text-align:left;padding-left:3px}
+  .v-dia small b{display:block;font-size:12.5px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+  .v-dia small em{display:block;margin-top:4px;color:var(--mut);font-weight:500}
+  .v-dia small u{display:inline;text-decoration:none}
+}
