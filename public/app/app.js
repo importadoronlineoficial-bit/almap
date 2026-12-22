@@ -10,7 +10,7 @@ const LOJA = {
   instagram: '',   // ex.: 'almapacessorios' (sem @)
   facebook: '',    // oculto: página invadida. Quando recuperar, use 'https://www.facebook.com/almap.acessorios'
   whatsapp: '',    // ex.: '5511999999999' (DDI + DDD + número)
-  endereco: 'Centro, São Gabriel da Palha, ES',
+  endereco: 'R. Padre Simão Civalero, 96, Centro, São Gabriel da Palha, ES, 29780-000',
   freteGratis: 199,
   parcelas: 10
 };
