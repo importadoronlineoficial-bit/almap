@@ -7,6 +7,8 @@
   "assets": {
     "directory": "./public"
   },
+  // Prévias dos PRs: sem este bloco o "wrangler preview" do Cloudflare falha.
+  "previews": {},
   "preview_urls": true,
   "workers_dev": true
 }
