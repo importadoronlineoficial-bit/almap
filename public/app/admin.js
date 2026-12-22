@@ -14,7 +14,8 @@ const K_DADOS = 'almap.admin.dados', K_SENHA = 'almap.admin.senha', K_SESSAO = '
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = v => (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+/* aceita 89,90 · 89.90 · 1.234,56 */
+const num = v => { const t = String(v), n = parseFloat(t.includes(',') || /^\s*\d{1,3}(\.\d{3})+\s*$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 const fmt = v => (+v || 0) ? String(+v).replace('.', ',') : '';
 /* telefone brasileiro: guarda só números com 55 na frente; mostra como (11) 98765-4321 */
 const soDDD = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); if (d.length > 11 && d.startsWith('0')) d = d.replace(/^0+/, ''); return d.slice(0, 11); };
@@ -152,13 +153,16 @@ function telaResumo() {
   if (!D.loja.instagram) avisos.push(['O Instagram da loja não está preenchido.', 'loja']);
   const semFoto = at.filter(p => !p.foto).length;
   if (semFoto) avisos.push([`${semFoto} ${semFoto === 1 ? 'produto ativo ainda usa' : 'produtos ativos ainda usam'} ilustração no lugar da foto.`, 'produtos']);
+  const zerados = at.filter(p => { const n = V.estoqueDe(p.id); return n != null && n < 1; }).length;
+  if (zerados) avisos.push([`${zerados} ${zerados === 1 ? 'produto está esgotado, mas continua' : 'produtos estão esgotados, mas continuam'} aparecendo na loja.`, 'produtos']);
   if (pendente()) avisos.unshift(['Você tem alterações que ainda não foram publicadas no site.', 'publicar']);
   const tile = (n, l, t) => `<button class="a-tile" data-tab="${t}"><b>${n}</b><span>${l}</span></button>`;
   $('amain').innerHTML = head('Olá, lojista', 'Tudo o que aparece na loja Almap se edita por aqui.') + `
 <div class="a-tiles">${tile(at.length, at.length === 1 ? 'produto à venda' : 'produtos à venda', 'produtos')}${tile(of.length, of.length === 1 ? 'produto em oferta' : 'produtos em oferta', 'produtos')}
 ${tile(D.servicos.filter(s => s.ativo !== false).length, 'serviços de assistência', 'servicos')}${tile(D.slides.length, D.slides.length === 1 ? 'banner na capa' : 'banners na capa', 'banners')}</div>
+${V.secaoAgenda()}
 <section class="a-sec"><h2>Pendências</h2>${avisos.length ? `<ul class="a-avisos">${avisos.map(([t, a]) => `<li><i>${I.warn}</i><span>${esc(t)}</span><button class="btn ghost sm" data-tab="${a}">Resolver</button></li>`).join('')}</ul>` : `<p class="a-ok">${I.ok} Tudo certo. A loja está publicada e completa.</p>`}</section>
-<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button><button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
+<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button>${V.botaoCalculadora()}<button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
 <p class="a-nota">Última alteração: ${D.atualizado ? new Date(D.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nenhuma ainda'}${publicado && publicado.atualizado ? ' · publicado em ' + new Date(publicado.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</p>`;
 }
 
@@ -172,17 +176,18 @@ function telaProdutos() {
 <div class="sel"><select id="pcat" aria-label="Categoria"><option value="">Todas as categorias</option>${CATS.map(c => `<option value="${c.k}" ${PF.cat === c.k ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></div></div>
 <div class="a-list" id="plist">${l.length ? l.map(p => `<div class="a-row ${p.ativo === false ? 'off' : ''}">
 <button class="a-th" data-ed-prod="${p.id}" aria-label="Editar ${esc(p.n)}">${thumb(p)}</button>
-<button class="a-inf" data-ed-prod="${p.id}"><b>${esc(p.n)}</b><small>${esc(catName(p.c))}${p.top ? ' · Mais vendido' : ''}${p.ativo === false ? ' · Escondido' : ''}</small></button>
+<button class="a-inf" data-ed-prod="${p.id}"><b>${esc(p.n)}</b><small>${esc(catName(p.c))}${p.top ? ' · Mais vendido' : ''}${p.ativo === false ? ' · Escondido' : ''}</small>${V.seloEstoque(p.id)}</button>
 <div class="a-pr"><b>${brl(p.p)}</b>${+p.o > +p.p ? `<s>${brl(p.o)}</s>` : ''}</div>
 ${sw(`data-ativo="${p.id}" aria-label="Mostrar na loja"`, p.ativo !== false)}
-<div class="a-ic"><button class="ib" data-ed-prod="${p.id}" aria-label="Editar">${I.edit}</button><button class="ib" data-dup="${p.id}" aria-label="Duplicar">${I.copy}</button><button class="ib" data-del-prod="${p.id}" aria-label="Excluir">${I.del}</button></div></div>`).join('') : '<p class="a-vazio">Nenhum produto encontrado.</p>'}</div>`;
+<div class="a-ic"><button class="btn acc v-vendi" data-v="vendi:${p.id}" aria-label="Lançar venda de ${esc(p.n)}">Vendi</button><button class="ib" data-ed-prod="${p.id}" aria-label="Editar">${I.edit}</button><button class="ib" data-dup="${p.id}" aria-label="Duplicar">${I.copy}</button><button class="ib" data-del-prod="${p.id}" aria-label="Excluir">${I.del}</button></div></div>`).join('') : '<p class="a-vazio">Nenhum produto encontrado.</p>'}</div>`;
   $('pq').oninput = e => { PF.q = e.target.value; const pos = e.target.selectionStart; telaProdutos(); $('pq').focus(); $('pq').setSelectionRange(pos, pos); };
   $('pcat').onchange = e => { PF.cat = e.target.value; telaProdutos(); };
 }
 const P_ = id => D.produtos.find(p => String(p.id) === String(id));
-const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), 0) + 1;
+const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), V.maiorProduto()) + 1;
 
 let ED = null; // item em edição (cópia)
+let custoTxt = '', qtdTxt = ''; // custo e quantidade digitados: ficam fora do produto, porque o dados.js é público
 function abrirEditor(html) { if (html != null) $('editor').innerHTML = html; $('editor').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); setTimeout(() => $('editor').querySelector('input,textarea')?.focus(), 80); }
 function fecharEditor() { $('editor').classList.remove('on'); $('veu').classList.remove('on'); document.body.classList.remove('lock'); ED = null; }
 const edHead = t => `<div class="gh"><b>${t}</b><button class="ib" data-fechar aria-label="Fechar">${I.close}</button></div>`;
@@ -191,6 +196,7 @@ function editarProduto(id) {
   const p = id ? P_(id) : null;
   const c0 = CATS[0];
   ED = p ? clone(p) : { id: novoId(), n: '', s: '', c: c0.k, a: c0.a, m: ['Universal'], p: 0, v: 0, d: 0, cores: [[c0.c[0], c0.c[1], '']], novo: true };
+  custoTxt = p ? V.custoDe(p.id) : ''; qtdTxt = p ? String(V.estoqueDe(p.id) ?? '') : '';
   desenharProduto();
   abrirEditor();
 }
@@ -206,6 +212,9 @@ function desenharProduto() {
 <div class="two"><div><label for="pp">Preço (R$)</label><input id="pp" inputmode="decimal" required value="${fmt(p.p)}" placeholder="89,90"></div>
 <div><label for="po">Preço antigo (R$)</label><input id="po" inputmode="decimal" value="${fmt(p.o)}" placeholder="Opcional, para oferta"></div></div>
 <p class="hint" id="pdesc"></p>
+<div class="two"><div><label for="pqtd">Quantidade disponível</label><input id="pqtd" inputmode="numeric" value="${esc(qtdTxt)}" placeholder="Ex.: 10"></div>
+<div><label for="pcusto">Quanto você pagou (R$)</label><input id="pcusto" inputmode="decimal" value="${esc(custoTxt)}" placeholder="Opcional"></div></div>
+<p class="hint">A quantidade diminui sozinha a cada venda lançada. Os dois campos ficam só neste aparelho e não aparecem na loja.</p>
 <label>Compatível com</label><div class="chips" id="pm">${MARCAS.map(m => `<button type="button" class="${p.m.includes(m) ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
 <label>Cores</label><div class="a-cores" id="pcores">${p.cores.map((c, i) => `<div class="a-cor"><input type="color" value="${esc(c[0])}" data-cor-hex="${i}" aria-label="Cor ${i + 1}"><input value="${esc(c[2] || '')}" data-cor-nome="${i}" placeholder="Nome da cor" maxlength="24">${p.cores.length > 1 ? `<button type="button" class="ib" data-cor-del="${i}" aria-label="Remover cor">${I.close}</button>` : ''}</div>`).join('')}
 <button type="button" class="btn ghost sm" data-cor-add>${I.plus}Adicionar cor</button></div>
@@ -216,6 +225,7 @@ function desenharProduto() {
 function lerFormProduto() {
   const p = ED;
   p.n = $('pn').value.trim(); p.s = $('ps').value.trim(); p.c = $('pc').value; p.a = $('pa').value;
+  custoTxt = $('pcusto').value.trim(); qtdTxt = $('pqtd').value.trim();
   p.p = num($('pp').value); const o = num($('po').value); if (o > p.p) p.o = o; else delete p.o;
   if ($('ptop').checked) p.top = 1; else delete p.top;
   p.d = $('pnovo').checked ? Math.min(+p.d || 0, 7) : Math.max(+p.d || 0, 30);
@@ -233,12 +243,18 @@ function ligarProduto() {
     e.preventDefault(); lerFormProduto(); const p = ED;
     if (!p.n) { toast('Escreva o nome do produto'); $('pn').focus(); return; }
     if (!(p.p > 0)) { toast('Informe o preço'); $('pp').focus(); return; }
+    const qtdAntes = String(V.estoqueDe(p.id) ?? '');
+    if (qtdTxt !== qtdAntes && !/^\d{0,5}$/.test(qtdTxt)) { toast('Confira a quantidade'); $('pqtd').focus(); return; }
+    const custo = V.valor(custoTxt);
+    if (custoTxt && custo == null) { toast('Confira quanto você pagou'); $('pcusto').focus(); return; }
     if (!p.m.length) p.m = ['Universal'];
     const eraNovo = p.novo; delete p.novo;
     const i = D.produtos.findIndex(x => String(x.id) === String(p.id));
     const antes = i >= 0 ? D.produtos[i] : null;
     if (i >= 0) D.produtos[i] = p; else D.produtos.unshift(p);
     if (!salvar(eraNovo ? 'Produto cadastrado' : 'Alterações salvas')) { if (antes) D.produtos[i] = antes; else D.produtos.shift(); return; }
+    if (custoTxt !== V.custoDe(p.id)) V.guardarCusto(p.id, custo);
+    if (qtdTxt !== qtdAntes) V.guardarEstoque(p.id, qtdTxt === '' ? null : +qtdTxt);
     fecharEditor(); telaProdutos();
   };
 }
@@ -405,7 +421,16 @@ function gerarDadosJs() {
   return '/* Dados publicados pelo painel administrativo da Almap (admin.html). Gerado em ' + new Date().toLocaleString('pt-BR') + '.\n   Não edite à mão: use o painel e baixe um novo arquivo. */\nwindow.ALMAP_DADOS = ' + JSON.stringify(d) + ';\n';
 }
 
-const TELAS = { resumo: telaResumo, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
+function mudarPreco(id, preco) {
+  const p = P_(id); if (!p) return false;
+  const antes = { p: p.p, o: p.o }; p.p = preco; if (!(+p.o > preco)) delete p.o;
+  if (salvar()) return true;
+  p.p = antes.p; if (antes.o != null) p.o = antes.o; return false;
+}
+/* agenda de vendas, caixa e calculadora: ver vendas.js (os dados ficam fora do dados.js) */
+const V = window.ALMAP_VENDAS({ $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, dados: () => D, mudarPreco, redesenhar: () => TELAS[aba]() });
+
+const TELAS = { resumo: telaResumo, caixa: V.telaCaixa, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
 
 /* ---------- cliques ---------- */
 document.addEventListener('click', e => {
