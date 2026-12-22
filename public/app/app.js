@@ -94,9 +94,9 @@ const SERVICOS = [
 ];
 
 const SLIDES0 = [
-  { k: 'Novo', t: 'Som que acompanha você.', d: 'Fone Air Pro com cancelamento de ruído e até 30 horas de bateria.', cta: 'Conhecer', open: 2, a: 'buds', c: ['#f1f2ef', '#1fb5a8'] },
-  { k: 'Proteção', t: 'Seu celular, do jeito que você gosta.', d: 'Capas e películas para iPhone, Samsung, Motorola e Xiaomi.', cta: 'Ver capas', loja: 'capas', a: 'case', c: ['#2f3b35', '#1e9bff'] },
-  { k: 'Assistência técnica', t: 'Tela quebrada? Resolvemos hoje.', d: 'Orçamento rápido, peças de qualidade e garantia de 90 dias.', cta: 'Pedir orçamento', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#1e9bff'] }
+  { modo: 'larga', larga: 'banners/1w.jpg', alta: 'banners/1m.jpg', loja: 'todos', a: 'case', c: ['#2f3b35', '#1e9bff'] },
+  { modo: 'larga', larga: 'banners/2w.jpg', alta: 'banners/2m.jpg', loja: 'audio', a: 'head', c: ['#2a2d2c', '#1e9bff'] },
+  { modo: 'larga', larga: 'banners/3w.jpg', alta: 'banners/3m.jpg', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#1e9bff'] }
 ];
 
 /* ---------- banner da capa ----------
