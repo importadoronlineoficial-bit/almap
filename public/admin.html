@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="app/style.css">
 <link rel="stylesheet" href="app/admin.css">
+<link rel="stylesheet" href="app/vendas.css">
 </head>
 <body class="adm">
 
@@ -34,6 +35,7 @@
     <a class="brand" href="./" aria-label="Ver a loja"><span class="mark" aria-hidden="true"></span><b>almap</b><small>painel</small></a>
     <nav class="a-nav" id="anav" aria-label="Seções do painel">
       <button data-tab="resumo" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span>Resumo</span></button>
+      <button data-tab="caixa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6.5 12.5h.01M17.5 12.5h.01"/></svg><span>Caixa</span></button>
       <button data-tab="produtos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5.5 8h13l-1 12h-11z"/><path d="M9 10V7a3 3 0 0 1 6 0v3" stroke-linecap="round"/></svg><span>Produtos</span></button>
       <button data-tab="servicos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span>Assistência</span></button>
       <button data-tab="banners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 16 5-5 4 4 3-3 6 6" stroke-linecap="round"/></svg><span>Banners</span></button>
@@ -52,9 +54,10 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal" id="modal"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><p id="mp"></p><div class="mbtns"><button class="btn ghost" id="mno" hidden>Cancelar</button><button class="btn pri" id="mok">Entendi</button></div></div></div>
 
-<script>window.ALMAP_ADMIN = true;</script>
+<script>window.ALMAP_ADMIN = true; try { localStorage.setItem('almap.dono', '1'); } catch (e) {} /* não conta as visitas de quem usa o painel */</script>
 <script src="dados.js"></script>
 <script src="app/app.js"></script>
+<script src="app/vendas.js"></script>
 <script src="app/admin.js"></script>
 </body>
 </html>

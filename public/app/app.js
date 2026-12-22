@@ -9,11 +9,12 @@ const LOJA = {
   nome: 'Almap Acessórios',
   instagram: '',   // ex.: 'almapacessorios' (sem @)
   facebook: '',    // oculto: página invadida. Quando recuperar, use 'https://www.facebook.com/almap.acessorios'
-  whatsapp: '',    // ex.: '5511999999999' (DDI + DDD + número)
+  whatsapp: '5527999884971',    // ex.: '5511999999999' (DDI + DDD + número)
+  endereco: 'R. Padre Simão Civalero, 96, Centro, São Gabriel da Palha, ES, 29780-000',
   freteGratis: 199,
   parcelas: 10
 };
-const VERSAO = '0.3.0';
+const VERSAO = '0.4.0';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,14 +95,28 @@ const SERVICOS = [
 ];
 
 const SLIDES0 = [
-  { k: 'Novo', t: 'Som que acompanha você.', d: 'Fone Air Pro com cancelamento de ruído e até 30 horas de bateria.', cta: 'Conhecer', open: 2, a: 'buds', c: ['#f1f2ef', '#1fb5a8'] },
-  { k: 'Proteção', t: 'Seu celular, do jeito que você gosta.', d: 'Capas e películas para iPhone, Samsung, Motorola e Xiaomi.', cta: 'Ver capas', loja: 'capas', a: 'case', c: ['#2f3b35', '#1e9bff'] },
-  { k: 'Assistência técnica', t: 'Tela quebrada? Resolvemos hoje.', d: 'Orçamento rápido, peças de qualidade e garantia de 90 dias.', cta: 'Pedir orçamento', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#1e9bff'] }
+  { modo: 'larga', larga: 'banners/1w.jpg', alta: 'banners/1m.jpg', loja: 'todas', a: 'case', c: ['#2f3b35', '#1e9bff'] },
+  { modo: 'larga', larga: 'banners/2w.jpg', alta: 'banners/2m.jpg', loja: 'audio', a: 'head', c: ['#2a2d2c', '#1e9bff'] },
+  { modo: 'larga', larga: 'banners/3w.jpg', alta: 'banners/3m.jpg', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#1e9bff'] }
 ];
+
+/* ---------- banner da capa ----------
+   Dois formatos: imagem ao lado do texto (padrão) ou s.modo 'larga', com a arte cobrindo o banner.
+   Na arte larga, s.larga é a imagem do computador e s.alta (opcional) a do celular; os textos são opcionais.
+   O painel usa esta mesma função para mostrar como o banner vai ficar. */
+const arrowI = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.8);
+function slideHTML(s, on) {
+  const larga = s.modo === 'larga' && s.larga, link = s.open ? `data-open="${esc(s.open)}"` : s.loja ? `data-loja="${esc(s.loja)}"` : `data-go="${esc(s.go || 'assistencia')}"`;
+  const txt = (s.k ? `<span class="kick">${esc(s.k)}</span>` : '') + (s.t ? `<h1>${esc(s.t)}</h1>` : '') + (s.d ? `<p>${esc(s.d)}</p>` : '') + (s.cta ? `<button class="btn acc" ${link}>${esc(s.cta)} ${arrowI}</button>` : '');
+  if (!larga) return `<div class="slide ${on ? 'on' : ''}" aria-hidden="${!on}"><div class="stxt">${txt}</div><div class="sart">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div></div>`;
+  const pic = (cls, alt) => `<picture class="${cls}">${s.alta ? `<source media="(max-width:599px)" srcset="${esc(s.alta)}">` : ''}<img src="${esc(s.larga)}" alt="${esc(alt)}"></picture>`;
+  return `<div class="slide larga ${s.alta ? 'alta' : ''} ${txt ? 'txt' : ''} ${on ? 'on' : ''}" aria-hidden="${!on}">${pic('sbg', '')}${pic('sfg', s.t ? '' : s.k || 'Promoção da loja')}<button class="slink" ${link} aria-label="${esc(s.t || s.cta || 'Ver a promoção')}"></button>${txt ? `<div class="stxt">${txt}</div>` : ''}</div>`;
+}
 
 /* exemplos de fábrica, usados pelo painel para começar e para restaurar */
 window.ALMAP_PADRAO = JSON.parse(JSON.stringify({ loja: LOJA, produtos: P, servicos: SERVICOS, slides: SLIDES0, cats: CATS, marcas: MARCAS }));
 window.ALMAP_ART = art;
+window.ALMAP_SLIDE = slideHTML;
 if (window.ALMAP_ADMIN) return;
 
 /* ---------- dados do painel administrativo ----------
@@ -132,7 +147,6 @@ const save = () => { try { localStorage.setItem('almap.loja', JSON.stringify({ c
 /* ---------- ícones ---------- */
 const heart = svg('<path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9C20 15.4 12 20 12 20z"/>');
 const plusI = svg('<path d="M12 5v14M5 12h14"/>', 2);
-const arrowI = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.8);
 const closeI = svg('<path d="M6 6l12 12M18 6 6 18"/>');
 const bagI = svg('<path d="M5.5 8h13l-1 12h-11z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>', 1.5);
 const toolI = svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>');
@@ -158,8 +172,7 @@ const card = p => `<article class="pc" data-open="${p.id}" role="button" tabinde
 
 const SLIDES = SLIDES0;
 function renderHero() {
-  $('slides').innerHTML = SLIDES.map((s, i) => `<div class="slide ${i === bi ? 'on' : ''}" aria-hidden="${i !== bi}"><div class="stxt"><span class="kick">${esc(s.k)}</span><h1>${esc(s.t)}</h1><p>${esc(s.d)}</p>
-<button class="btn acc" ${s.open ? `data-open="${s.open}"` : s.loja ? `data-loja="${s.loja}"` : `data-go="${s.go}"`}>${esc(s.cta)} ${arrowI}</button></div><div class="sart">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div></div>`).join('');
+  $('slides').innerHTML = SLIDES.map((s, i) => slideHTML(s, i === bi)).join('');
   $('dots').innerHTML = SLIDES.map((s, i) => `<button class="${i === bi ? 'on' : ''}" data-bi="${i}" aria-label="Destaque ${i + 1}"><i></i></button>`).join('');
 }
 let bi = 0, bAte = 0;
@@ -264,16 +277,31 @@ function renderCart(alvo = 'carrinho') {
   const rows = st.cart.map((i, n) => { const p = P_(i.id); sub += p.p * i.q;
     return `<div class="ci"><button class="img" data-open="${p.id}" aria-label="${esc(p.n)}">${pic(p, i.cor)}</button><div class="cinf"><h4>${esc(p.n)}</h4><small>${esc((p.cores[i.cor] || [])[2] || '')}${i.mod && i.mod !== 'Universal' ? ' · ' + esc(i.mod) : ''}</small>
 <div class="qty sm"><button data-q="${n}" data-d="-1" aria-label="Menos">−</button><span>${i.q}</span><button data-q="${n}" data-d="1" aria-label="Mais">+</button></div></div><b>${brl(p.p * i.q)}</b></div>`; }).join('');
-  const fr = sub >= LOJA.freteGratis ? 0 : 19.9;
+  const gratis = sub >= LOJA.freteGratis;
   $(alvo).innerHTML = `${head}<div class="gbody"><div class="citens">${rows}</div><div class="cres">
-${fr ? `<div class="frete"><span>Faltam <b>${brl(LOJA.freteGratis - sub)}</b> para o frete grátis</span><div class="meter"><i style="width:${Math.min(100, sub / LOJA.freteGratis * 100)}%"></i></div></div>` : `<div class="frete ok"><span>${svg('<path d="m5 12 5 5 9-10"/>', 2)} Você ganhou frete grátis</span></div>`}
-<div class="sum"><div><span>Subtotal</span><span>${brl(sub)}</span></div><div><span>Frete</span><span>${fr ? brl(fr) : 'Grátis'}</span></div><div class="g"><span>Total</span><span>${brl(sub + fr)}</span></div><small>ou ${parc(sub + fr)} sem juros</small></div>
-<button class="btn acc" data-checkout>Finalizar pedido ${arrowI}</button>${gav ? '<button class="btn link" data-go="carrinho">Ver carrinho completo</button>' : ''}</div></div>`;
+${!gratis ? `<div class="frete"><span>Faltam <b>${brl(LOJA.freteGratis - sub)}</b> para o frete grátis</span><div class="meter"><i style="width:${Math.min(100, sub / LOJA.freteGratis * 100)}%"></i></div></div>` : `<div class="frete ok"><span>${svg('<path d="m5 12 5 5 9-10"/>', 2)} Você ganhou frete grátis</span></div>`}
+<div class="sum"><div><span>Entrega</span><span>${gratis ? 'Grátis' : 'A combinar'}</span></div><div class="g"><span>Total${gratis ? '' : ' dos produtos'}</span><span>${brl(sub)}</span></div><small>ou ${parc(sub)} sem juros</small></div>
+<button class="btn acc" data-checkout>${SOC.whatsapp}Enviar pedido pelo WhatsApp</button><p class="hint c">Você combina o pagamento e a entrega na conversa.</p>${gav ? '<button class="btn link" data-go="carrinho">Ver carrinho completo</button>' : ''}</div></div>`;
+}
+/* o pedido vira uma mensagem pronta; pagamento e entrega são combinados na conversa */
+function msgPedido() {
+  let sub = 0;
+  const itens = st.cart.map(i => { const p = P_(i.id), op = [(p.cores[i.cor] || [])[2], i.mod !== 'Universal' && i.mod].filter(Boolean).join(', '); sub += p.p * i.q;
+    return `${i.q}x ${p.n}${op ? ` (${op})` : ''}: ${brl(p.p * i.q)}`; });
+  return `Olá! Quero fazer este pedido pelo site da ${LOJA.nome}:\n\n${itens.join('\n')}\n\nTotal dos produtos: ${brl(sub)}\nEntrega: ${sub >= LOJA.freteGratis ? 'grátis' : 'a combinar'}\n\nComo faço para pagar e receber?`.replace(/\u00a0/g, ' ');
+}
+function enviarPedido() {
+  st.cart = st.cart.filter(i => P_(i.id)); if (!st.cart.length) return;
+  const msg = msgPedido();
+  if (window.ALMAP_CONTAR) window.ALMAP_CONTAR.whats();
+  if (!LOJA.whatsapp) { modal('Pedido montado', 'O WhatsApp da loja ainda não foi configurado nesta amostra. Quando estiver, esta mensagem abre direto na conversa:\n\n' + msg); return; }
+  window.open(socUrl('whatsapp') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  modal('Falta só tocar em enviar', 'Seu pedido está escrito na conversa do WhatsApp. Se você já enviou, pode esvaziar o carrinho.', () => { st.cart = []; save(); badge(); fecharGavetas(); if ($('carrinho').classList.contains('on')) renderCart(); }, 'Esvaziar', 'Manter');
 }
 function badge() { const n = st.cart.reduce((a, i) => a + i.q, 0); ['nb', 'nb2'].forEach(k => { const b = $(k); b.hidden = !n; b.textContent = n; }); }
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
 let onOk = null;
-function modal(t, p, ok, okLabel) { $('mt').textContent = t; $('mp').textContent = p; onOk = ok || null; $('mok').textContent = okLabel || 'Entendi'; $('mno').hidden = !ok; $('modal').classList.add('on'); setTimeout(() => $('mok').focus(), 50); }
+function modal(t, p, ok, okLabel, noLabel) { $('mt').textContent = t; $('mp').textContent = p; onOk = ok || null; $('mok').textContent = okLabel || 'Entendi'; $('mno').textContent = noLabel || 'Cancelar'; $('mno').hidden = !ok; $('modal').classList.add('on'); setTimeout(() => $('mok').focus(), 50); }
 $('mok').onclick = () => { $('modal').classList.remove('on'); const f = onOk; onOk = null; f && f(); };
 $('mno').onclick = () => { $('modal').classList.remove('on'); onOk = null; };
 $('modal').onclick = e => { if (e.target.id === 'modal') { $('modal').classList.remove('on'); onOk = null; } };
@@ -302,6 +330,7 @@ function renderAssist(arg) {
     if (!AS.serv) { toast('Escolha o serviço'); $('as-s').focus(); return; }
     const s = SERVICOS.find(x => x.k === AS.serv);
     const msg = `Olá, Almap! Quero um orçamento de ${s.n}.\nAparelho: ${[AS.marca, AS.modelo].filter(Boolean).join(' ') || 'não informado'}\n${AS.desc ? 'Problema: ' + AS.desc : ''}`;
+    contar.whats();
     if (!LOJA.whatsapp) { modal('Pedido anotado', 'O WhatsApp da loja ainda não foi configurado nesta amostra. Quando estiver, esta mensagem abre direto na conversa:\n\n' + msg); return; }
     window.open('https://wa.me/' + LOJA.whatsapp.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   };
@@ -314,7 +343,7 @@ function renderPerfil() {
   $('perfil').innerHTML = `<div class="phead">${crumb('Minha conta')}<h1>Olá!</h1><p class="lead">Entre para acompanhar pedidos e consertos.</p></div>
 <div class="pgrid"><div class="pcta"><button class="btn pri" data-go="login">Entrar</button><button class="btn ghost" data-go="login/cadastro">Criar conta</button></div>
 <div class="list"><span class="lh">Compras</span>
-${li('data-go="pedidos"', '<path d="M4 7h16v13H4zM9 7V5h6v2"/>', 'Meus pedidos', 'Acompanhe a entrega')}
+${li('data-go="pedidos"', '<path d="M4 7h16v13H4zM9 7V5h6v2"/>', 'Meus pedidos', 'Combinados pelo WhatsApp')}
 ${li('data-go="favoritos"', '<path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9C20 15.4 12 20 12 20z"/>', 'Favoritos', st.fav.length ? st.fav.length + ' salvos' : '')}
 ${li('data-soon', '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>', 'Endereços')}
 <span class="lh">Serviços</span>
@@ -340,14 +369,14 @@ ${cad ? '<label for="ln">Nome</label><input id="ln" autocomplete="name" required
 }
 function renderPedidos() {
   $('pedidos').innerHTML = `<div class="phead">${crumb('Meus pedidos')}<h1>Meus pedidos</h1></div>
-<div class="empty">${svg('<path d="M4 7h16v13H4zM9 7V5h6v2"/>', 1.4)}<b>Você ainda não tem pedidos</b><p>Quando comprar, o andamento da entrega aparece aqui.</p><div class="ebtns"><button class="btn pri sm" data-loja="todas">Ver produtos</button><button class="btn ghost sm" data-go="login">Entrar</button></div></div>`;
+<div class="empty">${svg('<path d="M4 7h16v13H4zM9 7V5h6v2"/>', 1.4)}<b>Seus pedidos ficam no WhatsApp</b><p>Você envia o pedido pelo carrinho e acompanha tudo na conversa com a loja.</p><div class="ebtns"><button class="btn pri sm" data-loja="todas">Ver produtos</button><button class="btn ghost sm" data-go="login">Entrar</button></div></div>`;
 }
 const AJUDA = [
-  ['comprar', 'Como comprar', 'Escolha o produto, a cor e o modelo do seu aparelho. Toque em "Adicionar ao carrinho" e depois em "Finalizar pedido".'],
-  ['frete', 'Frete e prazo de entrega', 'Enviamos para todo o Brasil. O frete é grátis nas compras acima de R$ 199. O prazo aparece no fechamento do pedido, de acordo com o seu CEP.'],
+  ['comprar', 'Como comprar', 'Escolha o produto, a cor e o modelo do seu aparelho. Toque em "Adicionar ao carrinho" e depois em "Enviar pedido pelo WhatsApp". A mensagem já vai pronta, é só tocar em enviar.'],
+  ['frete', 'Frete e prazo de entrega', 'Enviamos para todo o Brasil. O frete é grátis nas compras acima de R$ 199. O valor e o prazo são combinados pelo WhatsApp, de acordo com o seu endereço.'],
   ['trocas', 'Trocas e devoluções', 'Você pode pedir a troca em até 7 dias depois de receber, com o produto sem uso e na embalagem original.'],
   ['garantia', 'Garantia', 'Todos os produtos têm garantia do fabricante. Serviços da assistência técnica têm 90 dias de garantia em peças e mão de obra.'],
-  ['pagamento', 'Formas de pagamento', 'Pix com 5% de desconto, cartão de crédito em até 10x sem juros e boleto.'],
+  ['pagamento', 'Formas de pagamento', 'Pix com 5% de desconto, cartão de crédito em até 10x sem juros e boleto. O pagamento é combinado pelo WhatsApp depois que você envia o pedido.'],
   ['contato', 'Fale conosco', 'Atendimento pelo WhatsApp, Instagram e Facebook, de segunda a sábado.']
 ];
 function renderAjuda(arg) {
@@ -365,6 +394,9 @@ function renderDept() {
 <span class="lh">Serviços</span><button data-go="assistencia" class="plain">Assistência técnica</button>
 <span class="lh">Conta</span><button data-go="login" class="plain">Entrar ou criar conta</button><button data-go="pedidos" class="plain">Meus pedidos</button><button data-go="ajuda" class="plain">Ajuda</button>
 <div class="social">${socBtn('instagram', 'Instagram')}${socBtn('facebook', 'Facebook')}${socBtn('whatsapp', 'WhatsApp')}</div></div>`;
+  /* botão que acompanha a página; só aparece com o número preenchido */
+  if ($('zap')) { $('zap').innerHTML = SOC.whatsapp + '<span>Fale conosco</span>'; $('zap').hidden = !LOJA.whatsapp; }
+  $('endereco').textContent = LOJA.endereco || '';
   $('social').innerHTML = socBtn('instagram', 'Instagram') + socBtn('facebook', 'Facebook') + socBtn('whatsapp', 'WhatsApp');
 }
 
@@ -385,7 +417,7 @@ function route() {
   if (v === 'busca') renderBusca();
   if (v === 'favoritos') renderFav();
   if (v === 'carrinho') renderCart();
-  if (v === 'produto') drawProduto(arg);
+  if (v === 'produto') { drawProduto(arg); if (P_(arg)) contar.produto(arg); } else contar.visita();
   if (v === 'assistencia') renderAssist(arg);
   if (v === 'login') renderLogin(arg);
   if (v === 'pedidos') renderPedidos();
@@ -393,6 +425,8 @@ function route() {
   if (v === 'perfil') renderPerfil();
   if (!was || was.id !== v) scrollTo(0, 0);
 }
+/* relatório de visitas (contador.js); sem ele a loja funciona igual */
+const contar = window.ALMAP_CONTAR || { visita() {}, produto() {}, whats() {} };
 const go = (v, arg) => { location.hash = '#/' + v + (arg ? '/' + encodeURIComponent(arg) : ''); };
 function fecharConta() { $('conta').classList.remove('on'); $('conta').firstElementChild.setAttribute('aria-expanded', 'false'); }
 window.addEventListener('hashchange', route);
@@ -417,14 +451,14 @@ document.addEventListener('click', e => {
   if ('menu' in d) { $('menu').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); return; }
   if ('fechar' in d) { fecharGavetas(); return; }
   if ('instalar' in d) { if (instEv) { instEv.prompt(); instEv = null; } else modal('Instalar no celular', 'No Android: abra o menu do Chrome (⋮) e toque em "Instalar app". No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".'); return; }
-  if (d.soc) { const u = socUrl(d.soc); if (u) window.open(u, '_blank', 'noopener'); else modal('Em breve', 'O ' + { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp' }[d.soc] + ' da loja ainda não foi configurado nesta amostra.'); return; }
+  if (d.soc) { if (d.soc === 'whatsapp') contar.whats(); let u = socUrl(d.soc); if (u && 'ola' in d) u += '?text=' + encodeURIComponent('Olá! Vim pelo site da ' + LOJA.nome + ' e quero falar com vocês.'); if (u) window.open(u, '_blank', 'noopener'); else modal('Em breve', 'O ' + { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp' }[d.soc] + ' da loja ainda não foi configurado nesta amostra.'); return; }
   if ('share' in d) { const url = location.href; if (navigator.share) navigator.share({ title: document.title, url }).catch(() => {}); else { try { navigator.clipboard.writeText(url).then(() => toast('Link copiado'), () => toast('Não foi possível copiar')); } catch (x) { toast('Não foi possível copiar'); } } return; }
   if (d.cor) { cur.cor = +d.cor; drawProduto(cur.id); return; }
   if (d.mod) { cur.mod = d.mod; drawProduto(cur.id); return; }
   if (d.pq) { cur.q = Math.max(1, Math.min(10, cur.q + +d.pq)); drawProduto(cur.id); return; }
   if ('add' in d) { addCart(); return; }
   if (d.q) { const i = st.cart[+d.q]; i.q += +d.d; if (i.q < 1) st.cart.splice(+d.q, 1); save(); badge(); renderCart($('gaveta').classList.contains('on') ? 'gaveta' : 'carrinho'); return; }
-  if ('checkout' in d) { modal('Quase lá!', 'Nesta versão de amostra o pagamento ainda não está ativo. Em breve o cliente informa o endereço e paga com Pix ou cartão aqui.'); return; }
+  if ('checkout' in d) { enviarPedido(); return; }
   if ('soon' in d) { modal('Em breve', 'Esta tela entra nas próximas etapas do app.'); return; }
   if (d.serv) { AS.serv = d.serv; $('as-s').value = d.serv; document.querySelectorAll('[data-serv]').forEach(b => b.classList.toggle('on', b === t)); if (innerWidth < 1000) $('forc').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
 });

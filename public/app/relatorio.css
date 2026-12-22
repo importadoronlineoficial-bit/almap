@@ -1,0 +1,34 @@
+/* Almap — relatório mensal de visitas. Usa as cores e formas de style.css. */
+.rel main{max-width:760px;margin:0 auto;padding:28px var(--pad) 60px}
+.r-top{display:flex;align-items:center;gap:12px;color:var(--ink-2)}
+.r-top img{width:40px;height:40px;border-radius:50%}
+.rel h1{font-size:30px;margin:22px 0 0;letter-spacing:-.04em}
+.r-per{color:var(--ink-2);margin-top:6px}
+.r-mes{display:flex;gap:8px;margin:18px 0 22px}
+.r-mes .btn:disabled{opacity:.35;cursor:default}
+.r-num{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.r-num div{background:var(--surf);border-radius:var(--r-l);padding:18px}
+.r-num div:first-child{grid-column:1/-1;background:var(--solid)}
+.r-num span{display:block;color:var(--ink-2);font-size:14px}
+.r-num b{display:block;font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.15;margin-top:4px}
+.r-num div:first-child b{font-size:56px}
+.r-num small{display:block;color:var(--ink-2);font-size:13px;margin-top:4px}
+.rel h2{font-size:18px;margin:34px 0 14px}
+.r-lista{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.r-lista p{display:flex;justify-content:space-between;gap:16px;font-size:14.5px}
+.r-lista p b{font-variant-numeric:tabular-nums;font-weight:600;flex:none}
+.r-lista i{display:block;height:8px;margin-top:6px;border-radius:0 4px 4px 0;background:var(--lime);min-width:2px}
+.r-vazio{color:var(--ink-2);font-size:14.5px}
+.r-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:34px}
+.r-nota{color:var(--ink-2);font-size:13px;margin-top:26px;display:grid;gap:8px}
+.r-msg{padding:18vh 0;text-align:center}
+.r-msg p{color:var(--ink-2);margin:10px 0 20px}
+.r-msg .btn{margin:0 auto}
+@media print{
+  :root{color-scheme:light;--bg:#fff;--surf:#F1F4F8;--solid:#E3EEFA;--ink:#0A111B;--ink-2:#46525F;--lime:#0A6FD6}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .r-mes,.r-acts{display:none}
+  .r-num{margin-top:18px}
+  .rel main{padding:0}
+  .r-lista li,.r-num{break-inside:avoid}
+}

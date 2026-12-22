@@ -1,0 +1,131 @@
+/* Almap — agenda de vendas, caixa e calculadora. Usa as cores de style.css. */
+.v-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.a-sec .v-cab h2{margin:0}
+.v-cab .btn svg{width:17px;height:17px}
+.v-mes{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.v-mes b{font-size:17px;font-weight:600;letter-spacing:-.02em;text-align:center}
+.v-mes .ib{width:40px;height:40px;background:var(--fill)}
+.v-mes .ib:hover{background:var(--fill-2)}
+.a-main>.v-mes{max-width:360px;margin:0 auto 14px}
+
+/* calendário */
+.v-agenda{display:grid;gap:12px;align-items:start}
+.v-cal,.v-lado{background:var(--surf);border-radius:var(--r-xl);box-shadow:inset 0 0 0 1px var(--hair);padding:16px}
+.v-cal{background:radial-gradient(90% 60% at 50% 0%,rgba(30,155,255,.10),transparent 70%),var(--surf)}
+.v-seg{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:var(--r-pill);background:var(--bg);box-shadow:inset 0 0 0 1px var(--hair);margin-bottom:14px}
+.v-seg button{height:40px;border-radius:var(--r-pill);text-align:center;font-size:14.5px;font-weight:600;color:var(--mut)}
+.v-seg button.on{background:var(--solid);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(92,187,255,.35),0 0 18px -6px rgba(30,155,255,.7)}
+.v-sem,.v-grade{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.v-sem span{text-align:center;font-size:12px;font-weight:600;color:var(--mut);padding:6px 0 8px}
+.v-dia{height:54px;border-radius:var(--r-m);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ink);font-variant-numeric:tabular-nums}
+button.v-dia:hover{background:var(--fill)}
+.v-dia span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600}
+.v-dia em{display:flex;gap:3px;height:6px}
+.v-dia.fora{color:var(--mut-2);opacity:.6;padding-bottom:10px}
+.v-dia.hoje span{box-shadow:inset 0 0 0 2px var(--ink)}
+.v-dia.vendeu span{background:var(--lime);color:var(--on-lime);font-weight:700;box-shadow:var(--glow)}
+.v-dia.vendeu.hoje span{box-shadow:inset 0 0 0 2px var(--ink),var(--glow)}
+.v-grade .v-dia.aberto{background:var(--fill-2)}
+
+/* cores de cada situação */
+.pt{display:inline-block;width:6px;height:6px;border-radius:50%;flex:none;background:var(--cor)}
+.pt-v{--cor:#3DDC97}.pt-c{--cor:#FFC14D}.pt-r{--cor:#8FA3BC}.pt-d{--cor:#C08BFF}.pt-x{--cor:#FF5A6E}
+.pt.hj{background:none;box-shadow:inset 0 0 0 2px var(--ink)}
+.v-leg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;color:var(--ink-2)}
+.v-leg span{display:inline-flex;align-items:center;gap:7px}
+.v-leg .pt,.v-sits .pt{width:9px;height:9px}
+.v-leg button{color:var(--lime-hi);font-weight:600;margin-left:auto}
+.v-sits button{display:inline-flex;align-items:center;gap:8px}
+.v-sit{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
+.v-bloco{padding:14px 0 4px}
+.v-bloco+.v-bloco{border-top:1px solid var(--hair);margin-top:12px}
+.v-lista .nao strong{color:var(--mut)}
+
+/* vendas do dia */
+.v-lado{padding:18px 16px;align-self:start}
+.v-lado-h h3{font-size:18px}
+.v-lado-h p{color:var(--ink-2);font-size:14px;margin-top:5px}
+.v-lado-h b{color:var(--lime-hi);font-weight:600}
+.v-lado>.btn{margin-top:14px;width:100%}
+.v-lado>.btn svg{width:17px;height:17px}
+.v-nada{color:var(--mut);font-size:14px;padding:12px 0 2px}
+.v-lista{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.v-lista button{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px;border-radius:var(--r-m);background:var(--fill)}
+.v-lista button:hover{background:var(--fill-2)}
+.v-lista time{font:500 13px/1.45 var(--fm);color:var(--lime-hi)}
+.v-lista time em{display:block;font-style:normal;color:var(--mut);font-size:12px}
+.v-lista b{display:block;font-weight:500;font-size:14px;line-height:1.35}
+.v-lista small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.v-lista small:empty{display:none}
+.v-lista strong{font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v-mov .ent time,.v-mov .ent strong{color:var(--ink-2)}
+
+/* caixa */
+.v-tiles .a-tile{cursor:default;justify-content:space-between}
+.v-tiles .a-tile b{font-size:clamp(19px,5.6vw,25px);line-height:1.15;overflow-wrap:anywhere}
+.v-tiles .a-tile b.v-nome{font-size:17px;letter-spacing:-.02em;line-height:1.25}
+.v-aviso{margin-top:10px!important}
+.v-perto{margin-top:12px}
+.v-tab{background:var(--surf);border-radius:var(--r-l);box-shadow:inset 0 0 0 1px var(--hair);padding:4px 16px;overflow-x:auto}
+.v-tab table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.v-tab th,.v-tab td{padding:12px 0 12px 14px;text-align:right;white-space:nowrap;font-weight:500;vertical-align:top}
+.v-tab th:first-child{text-align:left;padding-left:0;white-space:normal;min-width:130px}
+.v-tab thead th{font-size:12px;color:var(--mut);padding-bottom:6px}
+.v-tab tbody tr+tr>*{border-top:1px solid var(--hair)}
+.v-tab small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+.v-tab th i{display:block;height:3px;border-radius:3px;margin-top:7px;background:var(--lime);box-shadow:0 0 10px rgba(30,155,255,.7)}
+
+/* calculadora */
+.v-conta{margin-top:22px;padding:18px;border-radius:var(--r-l);background:var(--solid);box-shadow:inset 0 0 0 1px rgba(92,187,255,.4),0 0 30px -12px rgba(30,155,255,.8)}
+.v-conta>small{display:block;font-size:13px;color:var(--ink-2)}
+.v-conta>strong{display:block;font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.04em;color:var(--lime-hi);text-shadow:0 0 16px rgba(30,155,255,.6);overflow-wrap:anywhere}
+.v-conta dl{margin:12px 0;font-size:14.5px;font-variant-numeric:tabular-nums}
+.v-conta dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.v-conta dt{color:var(--ink-2)}
+.v-conta dd{margin:0;white-space:nowrap}
+.v-conta .lu *{color:var(--ink);font-weight:600}
+.v-conta p{font-size:13.5px;color:var(--ink-2)}
+
+/* formulários */
+.f .v-item{border:0;margin:18px 0 10px;padding:4px 14px 14px;border-radius:var(--r-l);background:var(--fill)}
+.v-item-h{display:flex;align-items:center;justify-content:space-between;min-height:42px}
+.f .v-item-h label{margin:0}
+.v-tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.f .v-tres label{font-size:12.5px;margin-top:12px;white-space:nowrap}
+.f .v-tres input{padding:0 12px}
+.f .sel select{width:100%}
+.v-ft{align-items:center}
+.v-ft p{margin-right:auto;font-size:13px;color:var(--mut)}
+.v-ft p b{display:block;font-size:19px;font-weight:600;color:var(--ink);letter-spacing:-.02em}
+.f input::-webkit-calendar-picker-indicator{filter:none}
+
+.a-acts{flex-wrap:wrap}
+
+@media(max-width:639px){
+  .a-nav button{font-size:9.5px;letter-spacing:-.02em}
+  .v-tab thead{display:none}
+  .v-tab table,.v-tab tbody{display:block}
+  .v-tab tr{display:grid;grid-template-columns:.7fr .6fr 1.2fr 1.2fr;gap:8px;padding:12px 0}
+  .v-tab tbody tr+tr{border-top:1px solid var(--hair)}
+  .v-tab tbody tr+tr>*{border:0}
+  .v-tab tbody th{grid-column:1/-1}
+  .v-tab th,.v-tab td{padding:0;text-align:left;font-size:13.5px}
+  .v-tab td::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--mut)}
+}
+@media(min-width:1000px){
+  .v-agenda{grid-template-columns:1fr 340px}
+  .v-agenda:not(:has(.v-lado)){grid-template-columns:1fr}
+  .v-cal{padding:22px}
+  .v-dia{height:66px}
+  .v-dia span{width:40px;height:40px;font-size:16px}
+}
+
+/* botão "Vendi" na lista de produtos */
+.a-ic{align-items:center}
+.btn.v-vendi{height:36px;padding:0 14px;font-size:13.5px;margin-right:4px;box-shadow:0 0 14px -4px rgba(30,155,255,.8)}
+@media(max-width:639px){.a-row:has(.a-th){grid-template-columns:56px auto 1fr auto;grid-template-areas:"th inf inf pr" "th sw ic ic"}}
+
+/* quantidade disponível */
+.a-inf .v-est{color:var(--ok);font-weight:600}
+.a-inf .v-est.pouco{color:#FFC14D}
+.a-inf .v-est.zero{color:var(--bad)}

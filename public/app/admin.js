@@ -14,7 +14,8 @@ const K_DADOS = 'almap.admin.dados', K_SENHA = 'almap.admin.senha', K_SESSAO = '
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = v => (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+/* aceita 89,90 · 89.90 · 1.234,56 */
+const num = v => { const t = String(v), n = parseFloat(t.includes(',') || /^\s*\d{1,3}(\.\d{3})+\s*$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 const fmt = v => (+v || 0) ? String(+v).replace('.', ',') : '';
 /* telefone brasileiro: guarda só números com 55 na frente; mostra como (11) 98765-4321 */
 const soDDD = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); if (d.length > 11 && d.startsWith('0')) d = d.replace(/^0+/, ''); return d.slice(0, 11); };
@@ -87,6 +88,26 @@ function lerFoto(file, max = 720) {
   });
 }
 
+/* arte do banner: guarda maior que a foto comum, mas com limite de peso para caber no aparelho */
+function lerArte(file, maxL, maxA, limite) {
+  return new Promise((ok, erro) => {
+    if (!file || !/^image\//.test(file.type)) { erro(new Error('tipo')); return; }
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(url); erro(new Error('imagem')); };
+    im.onload = () => {
+      let s = Math.min(1, maxL / im.width, maxA / im.height), q = .86, src;
+      const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+      const pintar = () => { cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cx.fillStyle = '#02050A'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height); };
+      /* aparelhos que não geram WebP devolvem PNG: nesse caso usa JPEG */
+      const gerar = () => { const w = cv.toDataURL('image/webp', q); return w.startsWith('data:image/webp') ? w : cv.toDataURL('image/jpeg', q); };
+      pintar(); src = gerar();
+      while (src.length > limite && s > .1) { if (q > .6) q -= .08; else { s *= .85; pintar(); } src = gerar(); }
+      URL.revokeObjectURL(url); ok({ src, l: im.width, a: im.height });
+    };
+    im.src = url;
+  });
+}
+
 /* ---------- senha ----------
    Protege o painel neste aparelho. A senha fica guardada só como código (hash). */
 async function hash(t) {
@@ -128,17 +149,20 @@ const head = (t, d, acoes = '') => `<header class="a-head"><div><h1>${t}</h1>${d
 function telaResumo() {
   const P = D.produtos, at = P.filter(p => p.ativo !== false), of = at.filter(p => +p.o > +p.p);
   const avisos = [];
-  if (!D.loja.whatsapp) avisos.push(['O WhatsApp da loja não está preenchido. Sem ele, os orçamentos da assistência não chegam até você.', 'loja']);
+  if (!D.loja.whatsapp) avisos.push(['O WhatsApp da loja não está preenchido. Sem ele, os pedidos e orçamentos não chegam até você.', 'loja']);
   if (!D.loja.instagram) avisos.push(['O Instagram da loja não está preenchido.', 'loja']);
   const semFoto = at.filter(p => !p.foto).length;
   if (semFoto) avisos.push([`${semFoto} ${semFoto === 1 ? 'produto ativo ainda usa' : 'produtos ativos ainda usam'} ilustração no lugar da foto.`, 'produtos']);
+  const zerados = at.filter(p => { const n = V.estoqueDe(p.id); return n != null && n < 1; }).length;
+  if (zerados) avisos.push([`${zerados} ${zerados === 1 ? 'produto está esgotado, mas continua' : 'produtos estão esgotados, mas continuam'} aparecendo na loja.`, 'produtos']);
   if (pendente()) avisos.unshift(['Você tem alterações que ainda não foram publicadas no site.', 'publicar']);
   const tile = (n, l, t) => `<button class="a-tile" data-tab="${t}"><b>${n}</b><span>${l}</span></button>`;
   $('amain').innerHTML = head('Olá, lojista', 'Tudo o que aparece na loja Almap se edita por aqui.') + `
 <div class="a-tiles">${tile(at.length, at.length === 1 ? 'produto à venda' : 'produtos à venda', 'produtos')}${tile(of.length, of.length === 1 ? 'produto em oferta' : 'produtos em oferta', 'produtos')}
 ${tile(D.servicos.filter(s => s.ativo !== false).length, 'serviços de assistência', 'servicos')}${tile(D.slides.length, D.slides.length === 1 ? 'banner na capa' : 'banners na capa', 'banners')}</div>
+${V.secaoAgenda()}
 <section class="a-sec"><h2>Pendências</h2>${avisos.length ? `<ul class="a-avisos">${avisos.map(([t, a]) => `<li><i>${I.warn}</i><span>${esc(t)}</span><button class="btn ghost sm" data-tab="${a}">Resolver</button></li>`).join('')}</ul>` : `<p class="a-ok">${I.ok} Tudo certo. A loja está publicada e completa.</p>`}</section>
-<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button><button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
+<section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button>${V.botaoCalculadora()}<button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
 <p class="a-nota">Última alteração: ${D.atualizado ? new Date(D.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nenhuma ainda'}${publicado && publicado.atualizado ? ' · publicado em ' + new Date(publicado.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</p>`;
 }
 
@@ -152,17 +176,18 @@ function telaProdutos() {
 <div class="sel"><select id="pcat" aria-label="Categoria"><option value="">Todas as categorias</option>${CATS.map(c => `<option value="${c.k}" ${PF.cat === c.k ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></div></div>
 <div class="a-list" id="plist">${l.length ? l.map(p => `<div class="a-row ${p.ativo === false ? 'off' : ''}">
 <button class="a-th" data-ed-prod="${p.id}" aria-label="Editar ${esc(p.n)}">${thumb(p)}</button>
-<button class="a-inf" data-ed-prod="${p.id}"><b>${esc(p.n)}</b><small>${esc(catName(p.c))}${p.top ? ' · Mais vendido' : ''}${p.ativo === false ? ' · Escondido' : ''}</small></button>
+<button class="a-inf" data-ed-prod="${p.id}"><b>${esc(p.n)}</b><small>${esc(catName(p.c))}${p.top ? ' · Mais vendido' : ''}${p.ativo === false ? ' · Escondido' : ''}</small>${V.seloEstoque(p.id)}</button>
 <div class="a-pr"><b>${brl(p.p)}</b>${+p.o > +p.p ? `<s>${brl(p.o)}</s>` : ''}</div>
 ${sw(`data-ativo="${p.id}" aria-label="Mostrar na loja"`, p.ativo !== false)}
-<div class="a-ic"><button class="ib" data-ed-prod="${p.id}" aria-label="Editar">${I.edit}</button><button class="ib" data-dup="${p.id}" aria-label="Duplicar">${I.copy}</button><button class="ib" data-del-prod="${p.id}" aria-label="Excluir">${I.del}</button></div></div>`).join('') : '<p class="a-vazio">Nenhum produto encontrado.</p>'}</div>`;
+<div class="a-ic"><button class="btn acc v-vendi" data-v="vendi:${p.id}" aria-label="Lançar venda de ${esc(p.n)}">Vendi</button><button class="ib" data-ed-prod="${p.id}" aria-label="Editar">${I.edit}</button><button class="ib" data-dup="${p.id}" aria-label="Duplicar">${I.copy}</button><button class="ib" data-del-prod="${p.id}" aria-label="Excluir">${I.del}</button></div></div>`).join('') : '<p class="a-vazio">Nenhum produto encontrado.</p>'}</div>`;
   $('pq').oninput = e => { PF.q = e.target.value; const pos = e.target.selectionStart; telaProdutos(); $('pq').focus(); $('pq').setSelectionRange(pos, pos); };
   $('pcat').onchange = e => { PF.cat = e.target.value; telaProdutos(); };
 }
 const P_ = id => D.produtos.find(p => String(p.id) === String(id));
-const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), 0) + 1;
+const novoId = () => D.produtos.reduce((m, p) => Math.max(m, +p.id || 0), V.maiorProduto()) + 1;
 
 let ED = null; // item em edição (cópia)
+let custoTxt = '', qtdTxt = ''; // custo e quantidade digitados: ficam fora do produto, porque o dados.js é público
 function abrirEditor(html) { if (html != null) $('editor').innerHTML = html; $('editor').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); setTimeout(() => $('editor').querySelector('input,textarea')?.focus(), 80); }
 function fecharEditor() { $('editor').classList.remove('on'); $('veu').classList.remove('on'); document.body.classList.remove('lock'); ED = null; }
 const edHead = t => `<div class="gh"><b>${t}</b><button class="ib" data-fechar aria-label="Fechar">${I.close}</button></div>`;
@@ -171,6 +196,7 @@ function editarProduto(id) {
   const p = id ? P_(id) : null;
   const c0 = CATS[0];
   ED = p ? clone(p) : { id: novoId(), n: '', s: '', c: c0.k, a: c0.a, m: ['Universal'], p: 0, v: 0, d: 0, cores: [[c0.c[0], c0.c[1], '']], novo: true };
+  custoTxt = p ? V.custoDe(p.id) : ''; qtdTxt = p ? String(V.estoqueDe(p.id) ?? '') : '';
   desenharProduto();
   abrirEditor();
 }
@@ -186,6 +212,9 @@ function desenharProduto() {
 <div class="two"><div><label for="pp">Preço (R$)</label><input id="pp" inputmode="decimal" required value="${fmt(p.p)}" placeholder="89,90"></div>
 <div><label for="po">Preço antigo (R$)</label><input id="po" inputmode="decimal" value="${fmt(p.o)}" placeholder="Opcional, para oferta"></div></div>
 <p class="hint" id="pdesc"></p>
+<div class="two"><div><label for="pqtd">Quantidade disponível</label><input id="pqtd" inputmode="numeric" value="${esc(qtdTxt)}" placeholder="Ex.: 10"></div>
+<div><label for="pcusto">Quanto você pagou (R$)</label><input id="pcusto" inputmode="decimal" value="${esc(custoTxt)}" placeholder="Opcional"></div></div>
+<p class="hint">A quantidade diminui sozinha a cada venda lançada. Os dois campos ficam só neste aparelho e não aparecem na loja.</p>
 <label>Compatível com</label><div class="chips" id="pm">${MARCAS.map(m => `<button type="button" class="${p.m.includes(m) ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
 <label>Cores</label><div class="a-cores" id="pcores">${p.cores.map((c, i) => `<div class="a-cor"><input type="color" value="${esc(c[0])}" data-cor-hex="${i}" aria-label="Cor ${i + 1}"><input value="${esc(c[2] || '')}" data-cor-nome="${i}" placeholder="Nome da cor" maxlength="24">${p.cores.length > 1 ? `<button type="button" class="ib" data-cor-del="${i}" aria-label="Remover cor">${I.close}</button>` : ''}</div>`).join('')}
 <button type="button" class="btn ghost sm" data-cor-add>${I.plus}Adicionar cor</button></div>
@@ -196,6 +225,7 @@ function desenharProduto() {
 function lerFormProduto() {
   const p = ED;
   p.n = $('pn').value.trim(); p.s = $('ps').value.trim(); p.c = $('pc').value; p.a = $('pa').value;
+  custoTxt = $('pcusto').value.trim(); qtdTxt = $('pqtd').value.trim();
   p.p = num($('pp').value); const o = num($('po').value); if (o > p.p) p.o = o; else delete p.o;
   if ($('ptop').checked) p.top = 1; else delete p.top;
   p.d = $('pnovo').checked ? Math.min(+p.d || 0, 7) : Math.max(+p.d || 0, 30);
@@ -213,12 +243,18 @@ function ligarProduto() {
     e.preventDefault(); lerFormProduto(); const p = ED;
     if (!p.n) { toast('Escreva o nome do produto'); $('pn').focus(); return; }
     if (!(p.p > 0)) { toast('Informe o preço'); $('pp').focus(); return; }
+    const qtdAntes = String(V.estoqueDe(p.id) ?? '');
+    if (qtdTxt !== qtdAntes && !/^\d{0,5}$/.test(qtdTxt)) { toast('Confira a quantidade'); $('pqtd').focus(); return; }
+    const custo = V.valor(custoTxt);
+    if (custoTxt && custo == null) { toast('Confira quanto você pagou'); $('pcusto').focus(); return; }
     if (!p.m.length) p.m = ['Universal'];
     const eraNovo = p.novo; delete p.novo;
     const i = D.produtos.findIndex(x => String(x.id) === String(p.id));
     const antes = i >= 0 ? D.produtos[i] : null;
     if (i >= 0) D.produtos[i] = p; else D.produtos.unshift(p);
     if (!salvar(eraNovo ? 'Produto cadastrado' : 'Alterações salvas')) { if (antes) D.produtos[i] = antes; else D.produtos.shift(); return; }
+    if (custoTxt !== V.custoDe(p.id)) V.guardarCusto(p.id, custo);
+    if (qtdTxt !== qtdAntes) V.guardarEstoque(p.id, qtdTxt === '' ? null : +qtdTxt);
     fecharEditor(); telaProdutos();
   };
 }
@@ -253,40 +289,94 @@ function acaoBanner(s) { return s.open ? 'produto:' + s.open : s.loja ? 'loja:' 
 function nomeAcao(s) { const a = acaoBanner(s), [t, v] = a.split(':'); const pr = P_(v); return t === 'produto' ? 'Abre: ' + (pr ? pr.n + (pr.ativo === false ? ' (escondido da loja!)' : '') : 'produto removido') : t === 'loja' ? 'Abre: ' + (v === 'todas' ? 'todos os produtos' : catName(v)) : 'Abre: assistência técnica'; }
 function telaBanners() {
   $('amain').innerHTML = head('Banners da capa', 'Os destaques que giram no topo da página inicial. Use de 1 a 5.', D.slides.length < 5 ? `<button class="btn acc sm" data-novo-banner>${I.plus}Novo banner</button>` : '') + `
-<div class="a-bans">${D.slides.map((s, i) => `<article class="a-ban"><div class="a-ban-art">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div>
-<div class="a-ban-txt"><span class="kick">${esc(s.k)}</span><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p><small>${esc(s.cta)} · ${esc(nomeAcao(s))}</small></div>
-<div class="a-ic"><button class="ib" data-mover="slides:${i}:-1" aria-label="Subir" ${i ? '' : 'disabled'}>${I.up}</button><button class="ib" data-mover="slides:${i}:1" aria-label="Descer" ${i < D.slides.length - 1 ? '' : 'disabled'}>${I.down}</button><button class="ib" data-ed-banner="${i}" aria-label="Editar">${I.edit}</button><button class="ib" data-del-banner="${i}" aria-label="Excluir" ${D.slides.length > 1 ? '' : 'disabled'}>${I.del}</button></div></article>`).join('')}</div>`;
+<div class="a-bans">${D.slides.map((s, i) => `<article class="a-ban"><div class="a-ban-art">${s.modo === 'larga' && s.larga ? `<img class="arte" src="${esc(s.larga)}" alt="">` : s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div>
+<div class="a-ban-txt">${s.k ? `<span class="kick">${esc(s.k)}</span>` : ''}<h3>${esc(s.t || 'Arte sem título')}</h3><p>${esc(s.d)}</p><small>${s.cta ? esc(s.cta) + ' · ' : ''}${esc(nomeAcao(s))}</small></div>
+<div class="a-ic"><button class="ib" data-mover="slides:${i}:-1" aria-label="Subir" ${i ? '' : 'disabled'}>${I.up}</button><button class="ib" data-mover="slides:${i}:1" aria-label="Descer" ${i < D.slides.length - 1 ? '' : 'disabled'}>${I.down}</button><button class="btn acc sm" data-ed-banner="${i}">${I.edit}Editar</button><button class="ib" data-del-banner="${i}" aria-label="Excluir" ${D.slides.length > 1 ? '' : 'disabled'}>${I.del}</button></div></article>`).join('')}</div>`;
 }
 function editarBanner(i) {
   const novo = i == null; ED = novo ? { k: 'Novidade', t: '', d: '', cta: 'Ver mais', loja: 'todas', a: 'buds', c: ['#f1f2ef', '#1fb5a8'] } : clone(D.slides[i]); ED.__i = i;
   desenharBanner();
 }
+const ARTE = { larga: { l: 1650, a: 700, peso: 340000 }, alta: { l: 900, a: 1320, peso: 220000 } };
+function lerFormBanner() {
+  const s = ED; s.k = $('bk').value.trim(); s.t = $('bt').value.trim(); s.d = $('bd').value.trim(); s.cta = $('bcta').value.trim();
+  const [t, v] = $('bac').value.split(':'); delete s.open; delete s.loja; delete s.go; if (t === 'produto') s.open = +v || v; else if (t === 'loja') s.loja = v; else s.go = v;
+  if ($('ba')) { s.a = $('ba').value; s.c = [$('bc0').value, $('bc1').value]; }
+}
 function desenharBanner() {
-  const s = ED, novo = s.__i == null, acao = acaoBanner(s);
+  const s = ED, novo = s.__i == null, acao = acaoBanner(s), larga = s.modo === 'larga', rolagem = $('fban') ? $('fban').scrollTop : 0;
   const opts = [['go:assistencia', 'Página de assistência técnica'], ['loja:todas', 'Todos os produtos'], ['loja:ofertas', 'Ofertas'], ...CATS.map(c => ['loja:' + c.k, 'Categoria: ' + c.n]), ...D.produtos.filter(p => p.ativo !== false).map(p => ['produto:' + p.id, 'Produto: ' + p.n])];
-  abrirEditor(edHead(novo ? 'Novo banner' : 'Editar banner') + `<form class="f a-form" id="fban">
-<div class="a-foto"><div class="a-prev dark" id="bprev">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div><div><b>Imagem</b><p class="hint">Use uma foto ou escolha uma ilustração.</p>
-<div class="a-fbtn"><label class="btn ghost sm">${I.img}${s.foto ? 'Trocar foto' : 'Enviar foto'}<input type="file" accept="image/*" id="bfoto" hidden></label>${s.foto ? '<button type="button" class="btn link" data-semfoto-b>Remover foto</button>' : ''}</div></div></div>
+  const arte = (k, tit, dica) => `<div class="a-arte"><b>${tit}</b><p class="hint">${dica}</p>${s.__av && s.__av[k] ? `<p class="hint aviso" role="status">${s.__av[k]}</p>` : ''}
+<div class="a-fbtn"><label class="btn ${s[k] ? 'ghost' : 'acc'} sm">${I.img}${s[k] ? 'Trocar arte' : 'Enviar arte'}<input type="file" accept="image/*" data-arte="${k}" hidden></label>${s[k] && k === 'alta' ? '<button type="button" class="btn link" data-semfoto-b="alta">Remover</button>' : ''}</div></div>`;
+  const imagem = larga
+    ? arte('larga', 'Arte do computador', 'Tamanho ideal: 1650 de largura por 700 de altura, com uma folga nas beiradas.') + arte('alta', 'Arte do celular (opcional)', 'Tamanho ideal: 900 de largura por 1320 de altura. Sem ela, o celular mostra a arte do computador inteira, só que menor.')
+    : `<div class="a-foto"><div class="a-prev dark" id="bprev">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div><div><b>Imagem</b><p class="hint">Foto quadrada, de 900 por 900, ou uma ilustração.</p>
+<div class="a-fbtn"><label class="btn ghost sm">${I.img}${s.foto ? 'Trocar foto' : 'Enviar foto'}<input type="file" accept="image/*" id="bfoto" hidden></label>${s.foto ? '<button type="button" class="btn link" data-semfoto-b="foto">Remover foto</button>' : ''}</div></div></div>
 ${s.foto ? '' : `<div class="two"><div><label for="ba">Ilustração</label><div class="sel"><select id="ba">${ARTES.map(([k, n]) => `<option value="${k}" ${s.a === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-<div><label>Cores</label><div class="a-cor"><input type="color" id="bc0" value="${esc(s.c[0])}" aria-label="Cor principal"><input type="color" id="bc1" value="${esc(s.c[1])}" aria-label="Cor de destaque"></div></div></div>`}
-<label for="bk">Selo</label><input id="bk" maxlength="24" value="${esc(s.k)}" placeholder="Ex.: Novo, Oferta">
-<label for="bt">Título</label><input id="bt" required maxlength="60" value="${esc(s.t)}" placeholder="Ex.: Som que acompanha você.">
-<label for="bd">Texto</label><textarea id="bd" maxlength="140">${esc(s.d)}</textarea>
-<div class="two"><div><label for="bcta">Texto do botão</label><input id="bcta" required maxlength="24" value="${esc(s.cta)}"></div>
-<div><label for="bac">Ao tocar no botão</label><div class="sel"><select id="bac">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === acao ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div></div>
+<div><label>Cores</label><div class="a-cor"><input type="color" id="bc0" value="${esc(s.c[0])}" aria-label="Cor principal"><input type="color" id="bc1" value="${esc(s.c[1])}" aria-label="Cor de destaque"></div></div></div>`}`;
+  abrirEditor(edHead(novo ? 'Novo banner' : 'Editar banner') + `<form class="f a-form" id="fban">
+<div class="a-ver" aria-hidden="true"><figure class="pc-v"><div class="a-tela"><iframe id="bv-pc" data-l="1320" tabindex="-1" title="Prévia no computador"></iframe></div><figcaption>No computador</figcaption></figure><figure class="cel-v"><div class="a-tela"><iframe id="bv-cel" data-l="354" tabindex="-1" title="Prévia no celular"></iframe></div><figcaption>No celular</figcaption></figure></div>
+<fieldset class="a-modo" aria-label="Formato do banner">
+<label><input type="radio" name="bmodo" value="" ${larga ? '' : 'checked'}><svg viewBox="0 0 120 52" aria-hidden="true"><rect width="120" height="52" rx="7" fill="currentColor" opacity=".25"/><path d="M12 17h38M12 25h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><rect x="12" y="33" width="20" height="8" rx="4" fill="currentColor"/><rect x="72" y="9" width="34" height="34" rx="6" fill="currentColor"/></svg>Imagem ao lado do texto</label>
+<label><input type="radio" name="bmodo" value="larga" ${larga ? 'checked' : ''}><svg viewBox="0 0 120 52" aria-hidden="true"><rect width="120" height="52" rx="7" fill="currentColor" opacity=".7"/><circle cx="92" cy="16" r="6" fill="#fff" opacity=".6"/><path d="m0 46 34-24 24 17 20-13 42 22" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/></svg>Arte cobrindo o banner todo</label></fieldset>
+${imagem}
+${larga ? '<p class="hint">Se a sua arte já tem texto, deixe os campos abaixo em branco.</p>' : ''}
+<label for="bk">Etiqueta pequena</label><input id="bk" maxlength="24" value="${esc(s.k)}" placeholder="Ex.: Novo, Oferta">
+<label for="bt">Título (letras grandes)</label><input id="bt" ${larga ? '' : 'required'} maxlength="60" value="${esc(s.t)}" placeholder="Ex.: Som que acompanha você.">
+<label for="bd">Frase</label><textarea id="bd" maxlength="140">${esc(s.d)}</textarea>
+<div class="two"><div><label for="bcta">Texto do botão</label><input id="bcta" ${larga ? '' : 'required'} maxlength="24" value="${esc(s.cta)}" placeholder="Ex.: Conhecer"></div>
+<div><label for="bac">Ao tocar no ${larga ? 'banner' : 'botão'}</label><div class="sel"><select id="bac">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === acao ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div></div>
 <div class="a-ft">${novo ? '' : `<button type="button" class="btn ghost" data-del-banner="${s.__i}" ${D.slides.length > 1 ? '' : 'disabled'}>Excluir</button>`}<button class="btn pri" type="submit">${novo ? 'Adicionar banner' : 'Salvar alterações'}</button></div></form>`);
-  const ler = () => { s.k = $('bk').value.trim(); s.t = $('bt').value.trim(); s.d = $('bd').value.trim(); s.cta = $('bcta').value.trim();
-    const [t, v] = $('bac').value.split(':'); delete s.open; delete s.loja; delete s.go; if (t === 'produto') s.open = +v || v; else if (t === 'loja') s.loja = v; else s.go = v;
-    if ($('ba')) { s.a = $('ba').value; s.c = [$('bc0').value, $('bc1').value]; } };
-  const prev = () => { if (!s.foto) { ler(); $('bprev').innerHTML = art(s.a, s.c); } };
-  if ($('ba')) { $('ba').onchange = prev; $('bc0').oninput = prev; $('bc1').oninput = prev; }
-  $('bfoto').onchange = async e => { ler(); try { s.foto = await lerFoto(e.target.files[0], 900); desenharBanner(); } catch (x) { toast('Não foi possível ler esta imagem'); } };
-  $('fban').onsubmit = e => {
-    e.preventDefault(); ler(); if (!s.t) { toast('Escreva o título'); return; }
-    const i = s.__i; delete s.__i;
-    if (i == null) D.slides.push(s); else D.slides[i] = s;
-    salvar(i == null ? 'Banner adicionado' : 'Alterações salvas'); fecharEditor(); telaBanners();
+  const f = $('fban'); f.scrollTop = rolagem;
+  ligarVer(s);
+  f.oninput = e => { if (e.target.type === 'file' || e.target.name === 'bmodo') return; lerFormBanner(); if ($('ba')) $('bprev').innerHTML = art(s.a, s.c); verBanner(s); };
+  f.querySelectorAll('[name=bmodo]').forEach(r => r.onchange = () => {
+    lerFormBanner(); if (r.value) s.modo = r.value; else delete s.modo;
+    /* banner novo ainda sem título: não deixa os textos prontos por cima da arte */
+    if (novo && r.value && !s.t && s.k === 'Novidade' && s.cta === 'Ver mais') s.k = s.cta = '';
+    else if (novo && !r.value && !s.k && !s.cta) { s.k = 'Novidade'; s.cta = 'Ver mais'; }
+    desenharBanner();
+  });
+  if ($('bfoto')) $('bfoto').onchange = async e => { lerFormBanner(); try { const x = await lerFoto(e.target.files[0], 900); if (ED !== s) return; lerFormBanner(); s.foto = x; desenharBanner(); } catch (x) { toast('Não foi possível ler esta imagem'); } };
+  f.querySelectorAll('[data-arte]').forEach(inp => inp.onchange = async () => {
+    const k = inp.dataset.arte, m = ARTE[k], tinha = s.larga; let x;
+    try { x = await lerArte(inp.files[0], m.l, m.a, m.peso); } catch (y) { toast('Não foi possível ler esta imagem'); return; }
+    if (ED !== s) return;
+    lerFormBanner(); s[k] = x.src; const prop = (x.l / x.a) / (m.l / m.a), av = [];
+    if (prop < .92 || prop > 1.08) av.push(`Sua imagem tem ${x.l} por ${x.a}. Ela aparece inteira, e as sobras ganham um fundo desfocado.`);
+    if (x.l < m.l * .6) av.push('A imagem é pequena e pode ficar embaçada.');
+    s.__av = { ...(s.__av || {}), [k]: av.join(' ') };
+    if (k === 'larga' && tinha && s.alta) s.__av.alta = 'Você trocou a arte do computador. Troque ou remova esta também.';
+    if (k === 'alta' && !av.length) s.__av.alta = '';
+    desenharBanner();
+  });
+  f.onsubmit = e => {
+    e.preventDefault(); lerFormBanner();
+    if (larga && !s.larga) { toast('Envie a arte do computador'); return; }
+    if (!larga && !s.t) { toast('Escreva o título'); return; }
+    const i = s.__i, x = clone(s), antes = D.slides; delete x.__i; delete x.__av;
+    if (larga) delete x.foto; else { delete x.larga; delete x.alta; }
+    D.slides = i == null ? [...antes, x] : antes.map((y, j) => j === i ? x : y);
+    if (!salvar(i == null ? 'Banner adicionado' : 'Alterações salvas')) { D.slides = antes; return; }
+    fecharEditor(); telaBanners();
   };
+}
+/* mostra o banner como ele fica na loja, com o mesmo desenho e o mesmo CSS, em tamanho reduzido */
+function ligarVer(s) {
+  const css = [...document.querySelectorAll('link[rel=stylesheet]')].filter(l => !/admin\.css|vendas\.css/.test(l.href)).map(l => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
+  ['bv-pc', 'bv-cel'].forEach(id => {
+    const q = $(id); q.style.width = q.dataset.l + 'px';
+    q.onload = () => { if (ED === s) verBanner(s); };
+    q.srcdoc = `<!DOCTYPE html><html lang="pt-BR"><head>${css}<style>html,body{min-height:0;overflow:hidden}.hero{margin:0!important;border-radius:0}*,*::before,*::after{animation:none!important;transition:none!important}</style></head><body><div class="hero"><div class="slides"></div></div></body></html>`;
+  });
+}
+function verBanner(s) {
+  ['bv-pc', 'bv-cel'].forEach(id => {
+    const q = $(id), doc = q && q.contentDocument, alvo = doc && doc.querySelector('.slides'); if (!alvo) return;
+    alvo.innerHTML = window.ALMAP_SLIDE(s, true);
+    const medir = () => { const a = doc.querySelector('.hero').offsetHeight, z = q.parentElement.clientWidth / +q.dataset.l; q.style.height = a + 'px'; q.style.transform = `scale(${z})`; q.parentElement.style.height = Math.round(a * z) + 'px'; };
+    medir(); alvo.querySelectorAll('img').forEach(im => { if (!im.complete) im.onload = medir; });
+  });
 }
 
 /* ---------- dados da loja ---------- */
@@ -295,7 +385,7 @@ function telaLoja() {
   $('amain').innerHTML = head('Dados da loja', 'Contatos, redes sociais e regras de frete e parcelamento.') + `
 <form class="f a-form a-panel" id="floja">
 <label for="ln">Nome da loja</label><input id="ln" maxlength="60" value="${esc(L.nome)}">
-<label for="lw">WhatsApp</label><input id="lw" type="tel" inputmode="numeric" autocomplete="tel-national" value="${esc(fmtTel(L.whatsapp))}" placeholder="(11) 98765-4321"><p class="hint">Os pedidos de orçamento da assistência abrem direto nesta conversa.</p>
+<label for="lw">WhatsApp</label><input id="lw" type="tel" inputmode="numeric" autocomplete="tel-national" value="${esc(fmtTel(L.whatsapp))}" placeholder="(11) 98765-4321"><p class="hint">Os pedidos do carrinho e os orçamentos da assistência abrem direto nesta conversa.</p>
 <div class="two"><div><label for="li">Instagram</label><input id="li" value="${esc(L.instagram)}" placeholder="@almapacessorios"></div>
 <div><label for="lf">Facebook (link da página)</label><input id="lf" inputmode="url" value="${esc(L.facebook)}" placeholder="https://facebook.com/..."></div></div>
 <div class="two"><div><label for="lfg">Frete grátis acima de (R$)</label><input id="lfg" inputmode="decimal" value="${fmt(L.freteGratis)}"></div>
@@ -331,7 +421,16 @@ function gerarDadosJs() {
   return '/* Dados publicados pelo painel administrativo da Almap (admin.html). Gerado em ' + new Date().toLocaleString('pt-BR') + '.\n   Não edite à mão: use o painel e baixe um novo arquivo. */\nwindow.ALMAP_DADOS = ' + JSON.stringify(d) + ';\n';
 }
 
-const TELAS = { resumo: telaResumo, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
+function mudarPreco(id, preco) {
+  const p = P_(id); if (!p) return false;
+  const antes = { p: p.p, o: p.o }; p.p = preco; if (!(+p.o > preco)) delete p.o;
+  if (salvar()) return true;
+  p.p = antes.p; if (antes.o != null) p.o = antes.o; return false;
+}
+/* agenda de vendas, caixa e calculadora: ver vendas.js (os dados ficam fora do dados.js) */
+const V = window.ALMAP_VENDAS({ $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, dados: () => D, mudarPreco, redesenhar: () => TELAS[aba]() });
+
+const TELAS = { resumo: telaResumo, caixa: V.telaCaixa, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
 
 /* ---------- cliques ---------- */
 document.addEventListener('click', e => {
@@ -347,7 +446,7 @@ document.addEventListener('click', e => {
   if ('corAdd' in d) { lerFormProduto(); const c = CATS.find(x => x.k === ED.c) || CATS[0]; ED.cores.push(['#1d1f1e', c.c[1], '']); desenharProduto(); return; }
   if (d.corDel) { lerFormProduto(); ED.cores.splice(+d.corDel, 1); desenharProduto(); return; }
   if ('semfoto' in d) { lerFormProduto(); delete ED.foto; desenharProduto(); return; }
-  if ('semfotoB' in d) { delete ED.foto; desenharBanner(); return; }
+  if (d.semfotoB) { lerFormBanner(); delete ED[d.semfotoB]; delete ED.__av; desenharBanner(); return; }
   if ('novoServ' in d) { editarServico(null); return; }
   if (d.edServ) { editarServico(+d.edServ); return; }
   if (d.delServ) { const s = D.servicos[+d.delServ]; modal('Excluir serviço?', `"${s.n}" sai da página de assistência.`, () => { D.servicos.splice(+d.delServ, 1); salvar('Serviço excluído'); fecharEditor(); telaServicos(); }, 'Excluir'); return; }
