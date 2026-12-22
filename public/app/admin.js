@@ -16,6 +16,14 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const brl = v => (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 const fmt = v => (+v || 0) ? String(+v).replace('.', ',') : '';
+/* telefone brasileiro: guarda só números com 55 na frente; mostra como (11) 98765-4321 */
+const soDDD = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); if (d.length > 11 && d.startsWith('0')) d = d.replace(/^0+/, ''); return d.slice(0, 11); };
+const fmtTel = v => { const d = soDDD(v); if (!d) return ''; if (d.length <= 2) return '(' + d; const a = d.slice(0, 2), r = d.slice(2); if (r.length <= 4) return `(${a}) ${r}`; const n = r.length === 9 ? 5 : 4; return `(${a}) ${r.slice(0, n)}${r.length > n || r.length >= 8 ? '-' : ''}${r.slice(n)}`; };
+function mascaraTel(inp) {
+  inp.addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !/\d/.test(e.key)) e.preventDefault(); });
+  inp.addEventListener('input', () => { inp.value = fmtTel(inp.value); });
+  inp.value = fmtTel(inp.value);
+}
 const clone = o => JSON.parse(JSON.stringify(o));
 const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -287,16 +295,17 @@ function telaLoja() {
   $('amain').innerHTML = head('Dados da loja', 'Contatos, redes sociais e regras de frete e parcelamento.') + `
 <form class="f a-form a-panel" id="floja">
 <label for="ln">Nome da loja</label><input id="ln" maxlength="60" value="${esc(L.nome)}">
-<label for="lw">WhatsApp</label><input id="lw" inputmode="tel" value="${esc(L.whatsapp)}" placeholder="Ex.: 11 99999-9999"><p class="hint">Os pedidos de orçamento da assistência abrem direto nesta conversa.</p>
+<label for="lw">WhatsApp</label><input id="lw" type="tel" inputmode="numeric" autocomplete="tel-national" value="${esc(fmtTel(L.whatsapp))}" placeholder="(11) 98765-4321"><p class="hint">Os pedidos de orçamento da assistência abrem direto nesta conversa.</p>
 <div class="two"><div><label for="li">Instagram</label><input id="li" value="${esc(L.instagram)}" placeholder="@almapacessorios"></div>
 <div><label for="lf">Facebook (link da página)</label><input id="lf" inputmode="url" value="${esc(L.facebook)}" placeholder="https://facebook.com/..."></div></div>
 <div class="two"><div><label for="lfg">Frete grátis acima de (R$)</label><input id="lfg" inputmode="decimal" value="${fmt(L.freteGratis)}"></div>
 <div><label for="lpa">Parcelas sem juros</label><div class="sel"><select id="lpa">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option ${+L.parcelas === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div></div>
 <div class="a-ft"><button class="btn pri" type="submit">Salvar dados da loja</button></div></form>`;
+  mascaraTel($('lw'));
   $('floja').onsubmit = e => {
     e.preventDefault();
-    let w = $('lw').value.replace(/\D/g, ''); if (w && w.length <= 11) w = '55' + w;
-    if (w && (w.length < 12 || w.length > 13)) { toast('Confira o WhatsApp: DDD + número'); $('lw').focus(); return; }
+    const d = soDDD($('lw').value), w = d ? '55' + d : '';
+    if (d && (d.length < 10 || d.length > 11)) { toast('Confira o WhatsApp: DDD + número'); $('lw').focus(); return; }
     let f = $('lf').value.trim(); if (f && !/^https?:\/\//i.test(f)) f = 'https://' + f;
     Object.assign(L, { nome: $('ln').value.trim() || 'Almap Acessórios', whatsapp: w, instagram: $('li').value.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, ''), facebook: f, freteGratis: num($('lfg').value), parcelas: +$('lpa').value });
     salvar('Dados da loja salvos'); telaLoja();
