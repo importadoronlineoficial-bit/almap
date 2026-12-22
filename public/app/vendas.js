@@ -378,6 +378,7 @@ document.addEventListener('click', e => {
   else if (a === 'editar') abrirVenda(x);
   else if (a === 'entrada') abrirEntrada();
   else if (a === 'editar-entrada') abrirEntrada(x);
+  else if (a === 'vendi') venderJa(x);
   else if (a === 'custos') abrirCustos();
   else if (a === 'calculadora') abrirCalculadora();
   else if (a === 'modo') { if (C.modo !== x) { C.modo = x; $('k-lucro').value = ''; } contaTela(); $('k-lucro').focus(); }
@@ -389,6 +390,17 @@ document.addEventListener('click', e => {
   else if (a === 'copia') { baixar(`almap-caixa-${hoje()}.json`, JSON.stringify(ler(), null, 1), 'application/json'); toast('Cópia baixada'); }
 });
 
+/* botão "Vendi" da lista de produtos: lança 1 unidade agora, com o preço e o custo do cadastro */
+function venderJa(id) {
+  const p = ctx.dados().produtos.find(x => String(x.id) === String(id)); if (!p) return;
+  modal('Lançar venda?', `1x ${p.n} por ${brl(p.p)}, agora. A venda vai para a agenda e o caixa.`, () => {
+    const i = itemVazio(); escolher(i, 'p:' + p.id); i.p = +p.p || 0;
+    if (mudar(b => { b.vendas.push({ id: novoId(), sit: 'v', dia: hoje(), hora: agora(), itens: [i], pag: '', cliente: '', obs: '' }); })) { dia = hoje(); mes = dia.slice(0, 7); toast('Venda lançada na agenda'); }
+  }, 'Vendi');
+}
+const custoDe = id => campo(ler().custos['p:' + id]);
+const guardarCusto = (id, c) => mudar(b => { if (c == null) delete b.custos['p:' + id]; else b.custos['p:' + id] = c; });
+
 /* maior número de produto já usado aqui, para um produto novo não herdar vendas de um excluído */
 function maiorProduto() {
   const b = ler(), ids = [...b.vendas.flatMap(v => v.itens), ...b.entradas.map(e => e.item)].filter(i => i.t === 'p').map(i => +i.ref);
@@ -396,5 +408,5 @@ function maiorProduto() {
   return ids.reduce((m, n) => Math.max(m, n || 0), 0);
 }
 const botaoCalculadora = () => `<button class="btn ghost" data-v="calculadora">${CALC}Calculadora de preço</button>`;
-return { secaoAgenda, botaoCalculadora, telaCaixa, maiorProduto };
+return { secaoAgenda, botaoCalculadora, telaCaixa, maiorProduto, custoDe, guardarCusto, valor };
 };

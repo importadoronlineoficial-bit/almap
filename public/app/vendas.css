@@ -119,3 +119,8 @@ button.v-dia:hover{background:var(--fill)}
   .v-dia{height:66px}
   .v-dia span{width:40px;height:40px;font-size:16px}
 }
+
+/* botão "Vendi" na lista de produtos */
+.a-ic{align-items:center}
+.btn.v-vendi{height:36px;padding:0 14px;font-size:13.5px;margin-right:4px;box-shadow:0 0 14px -4px rgba(30,155,255,.8)}
+@media(max-width:639px){.a-row:has(.a-th){grid-template-columns:56px auto 1fr auto;grid-template-areas:"th inf inf pr" "th sw ic ic"}}
