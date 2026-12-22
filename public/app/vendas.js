@@ -43,7 +43,7 @@ function lerItem(i) {
   return { t: i.t, ref: String(i.ref ?? ''), n: String(i.n), q: Math.max(1, Math.round(+i.q) || 1), p: nOuNull(i.p) || 0, c: nOuNull(i.c) };
 }
 function arrumar(x) {
-  const r = { versao: 1, vendas: [], entradas: [], custos: {} };
+  const r = { versao: 1, vendas: [], entradas: [], custos: {}, estoque: {} };
   if (!x || typeof x !== 'object') return r;
   (Array.isArray(x.vendas) ? x.vendas : []).forEach(v => {
     const itens = (v && Array.isArray(v.itens) ? v.itens : []).map(lerItem).filter(Boolean);
@@ -54,6 +54,7 @@ function arrumar(x) {
     if (e && e.id && diaOk(e.dia) && i) r.entradas.push({ id: String(e.id), dia: e.dia, hora: horaOk(e.hora) ? e.hora : '00:00', item: i, obs: String(e.obs || '') });
   });
   Object.entries(x.custos || {}).forEach(([k, c]) => { if (nOuNull(c) != null) r.custos[k] = c; });
+  Object.entries(x.estoque || {}).forEach(([k, n]) => { if (Number.isInteger(n)) r.estoque[k] = n; });
   return r;
 }
 function ler() {
@@ -61,9 +62,17 @@ function ler() {
   try { return arrumar(JSON.parse(bruto || 'null')); }
   catch (e) { localStorage.setItem(K + '.ilegivel', bruto); return arrumar(null); }
 }
-/* lê de novo antes de gravar, para não apagar o que foi registrado em outra aba */
+/* quantas unidades de cada produto entraram menos as que saíram; devolução e desistência não contam como saída */
+function saldos(b) {
+  const r = {}, soma = (i, s) => { if (i.t === 'p') r[i.ref] = (r[i.ref] || 0) + s * i.q; };
+  b.entradas.forEach(e => soma(e.item, 1)); b.vendas.filter(vendeu).forEach(v => v.itens.forEach(i => soma(i, -1)));
+  return r;
+}
+/* lê de novo antes de gravar, para não apagar o que foi registrado em outra aba.
+   Toda mudança em vendas ou entradas ajusta sozinha o estoque dos produtos que já tinham quantidade. */
 function mudar(fn) {
-  const b = ler(); fn(b);
+  const b = ler(), tinha = Object.keys(b.estoque), antes = saldos(b); fn(b);
+  const depois = saldos(b); tinha.forEach(k => { if (k in b.estoque) b.estoque[k] += (depois[k] || 0) - (antes[k] || 0); });
   try { localStorage.setItem(K, JSON.stringify(b)); }
   catch (e) { modal('Sem espaço no aparelho', 'Não deu para salvar. As fotos dos produtos ocupam bastante espaço: remova algumas e tente de novo.'); return false; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -154,7 +163,7 @@ ${c.semCusto ? `<ul class="a-avisos v-aviso"><li><i>${I.warn}</i><span>Falta diz
     f.text().then(t => {
       const bruto = JSON.parse(t); if (!bruto || !Array.isArray(bruto.vendas)) throw 0; const x = arrumar(bruto);
       modal('Abrir cópia?', `A cópia tem ${plural(x.vendas.length, 'registro', 'registros')} e ${plural(x.entradas.length, 'entrada', 'entradas')}. O que ainda não está neste aparelho será somado. Nada será apagado.`, () => {
-        if (mudar(b => { ['vendas', 'entradas'].forEach(k => { const tem = new Set(b[k].map(r => r.id)); x[k].forEach(r => { if (!tem.has(r.id)) { tem.add(r.id); b[k].push(r); } }); }); b.custos = { ...x.custos, ...b.custos }; })) { toast('Cópia aberta'); redesenhar(); }
+        if (mudar(b => { ['vendas', 'entradas'].forEach(k => { const tem = new Set(b[k].map(r => r.id)); x[k].forEach(r => { if (!tem.has(r.id)) { tem.add(r.id); b[k].push(r); } }); }); b.custos = { ...x.custos, ...b.custos }; b.estoque = { ...x.estoque, ...b.estoque }; })) { toast('Cópia aberta'); redesenhar(); }
       }, 'Abrir cópia');
     }).catch(() => toast('Este arquivo não é uma cópia do caixa'));
   };
@@ -190,7 +199,7 @@ ${F.itens.map((i, n) => `<fieldset class="v-item"><div class="v-item-h"><label f
 <div class="sel"><select id="v-i${n}" data-vi="${n}">${opcoes(i)}</select></div>${i.t === 'o' ? `<label for="v-n${n}">Nome</label><input id="v-n${n}" maxlength="80" value="${esc(i.n)}" placeholder="O que foi vendido">` : ''}
 <div class="v-tres"><div><label for="v-q${n}">Quantidade</label><input id="v-q${n}" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${i.q}"></div>
 <div><label for="v-p${n}">Preço de cada</label><input id="v-p${n}" inputmode="decimal" value="${campo(i.p)}" placeholder="89,90"></div>
-<div><label for="v-c${n}">Custo de cada</label><input id="v-c${n}" inputmode="decimal" value="${campo(i.c)}" placeholder="Opcional"></div></div></fieldset>`).join('')}
+<div><label for="v-c${n}">Custo de cada</label><input id="v-c${n}" inputmode="decimal" value="${campo(i.c)}" placeholder="Opcional"></div></div>${i.t === 'p' && estoqueDe(i.ref) != null ? `<p class="hint">${textoEstoque(i.ref)} agora.</p>` : ''}</fieldset>`).join('')}
 <button type="button" class="btn ghost sm" data-v="mais">${I.plus}Adicionar outro item</button><p class="hint">Custo é quanto a loja pagou. Serve para calcular o lucro e só aparece neste painel.</p>
 <label>Forma de pagamento</label><div class="chips">${PAGS.map(p => `<button type="button" class="${F.pag === p ? 'on' : ''}" aria-pressed="${F.pag === p}" data-v="pag:${p}">${p}</button>`).join('')}</div>
 <label for="v-cli">Cliente</label><input id="v-cli" maxlength="60" value="${esc(F.cliente)}" placeholder="Opcional" autocomplete="off">
@@ -205,7 +214,7 @@ ${F.itens.map((i, n) => `<fieldset class="v-item"><div class="v-item-h"><label f
     for (const [n, i] of F.itens.entries()) if (!itemOk(i, n, F.sit === 'v' || F.sit === 'x')) return;
     const { novo, ...v } = F;
     if (!mudar(b => { const k = b.vendas.findIndex(x => x.id === v.id); if (k >= 0) b.vendas[k] = v; else b.vendas.push(v); v.itens.forEach(i => { if (i.t !== 'o' && i.c != null) b.custos[chave(i)] = i.c; }); })) return;
-    pronto(v, vendeu(v) ? 'Venda salva' : 'Registro salvo');
+    pronto(v, !vendeu(v) ? 'Registro salvo' : v.itens.some(i => i.t === 'p' && estoqueDe(i.ref) < 0) ? 'Venda salva. Confira a quantidade do produto' : 'Venda salva');
   };
 }
 function redesenharForm(fn) { const y = $('v-form').scrollTop; fn(); $('v-form').scrollTop = y; }
@@ -252,7 +261,7 @@ function desenharEntrada() {
   $('v-form').onsubmit = e => {
     e.preventDefault(); lerE(); if (!quandoOk() || !itemOk(i, 0, false)) return;
     const { novo, ...r } = F;
-    if (!mudar(b => { const k = b.entradas.findIndex(x => x.id === r.id); if (k >= 0) b.entradas[k] = r; else b.entradas.push(r); if (i.t !== 'o' && i.c != null) b.custos[chave(i)] = i.c; })) return;
+    if (!mudar(b => { const k = b.entradas.findIndex(x => x.id === r.id); if (k >= 0) b.entradas[k] = r; else { b.entradas.push(r); if (i.t === 'p' && !(i.ref in b.estoque)) b.estoque[i.ref] = i.q; } if (i.t !== 'o' && i.c != null) b.custos[chave(i)] = i.c; })) return;
     pronto(r, 'Entrada salva');
   };
 }
@@ -393,11 +402,16 @@ document.addEventListener('click', e => {
 /* botão "Vendi" da lista de produtos: lança 1 unidade agora, com o preço e o custo do cadastro */
 function venderJa(id) {
   const p = ctx.dados().produtos.find(x => String(x.id) === String(id)); if (!p) return;
-  modal('Lançar venda?', `1x ${p.n} por ${brl(p.p)}, agora. A venda vai para a agenda e o caixa.`, () => {
+  const n = estoqueDe(id);
+  modal(n != null && n < 1 ? 'Produto esgotado. Lançar mesmo assim?' : 'Lançar venda?', `1x ${p.n} por ${brl(p.p)}, agora.${n > 0 ? ` Depois desta venda, a quantidade fica em ${n - 1}.` : ' A venda vai para a agenda e o caixa.'}`, () => {
     const i = itemVazio(); escolher(i, 'p:' + p.id); i.p = +p.p || 0;
-    if (mudar(b => { b.vendas.push({ id: novoId(), sit: 'v', dia: hoje(), hora: agora(), itens: [i], pag: '', cliente: '', obs: '' }); })) { dia = hoje(); mes = dia.slice(0, 7); toast('Venda lançada na agenda'); }
+    if (mudar(b => { b.vendas.push({ id: novoId(), sit: 'v', dia: hoje(), hora: agora(), itens: [i], pag: '', cliente: '', obs: '' }); })) { dia = hoje(); mes = dia.slice(0, 7); redesenhar(); toast(n > 0 ? `Venda lançada. Quantidade agora: ${n - 1}` : 'Venda lançada na agenda'); }
   }, 'Vendi');
 }
+const estoqueDe = id => ler().estoque[id] ?? null;
+const textoEstoque = id => { const n = estoqueDe(id); return n < 0 ? `Quantidade ${n}, confira` : n === 0 ? 'Esgotado' : plural(n, 'disponível', 'disponíveis'); };
+const seloEstoque = id => { const n = estoqueDe(id); return n == null ? '' : `<small class="v-est${n < 1 ? ' zero' : n < 3 ? ' pouco' : ''}">${textoEstoque(id)}</small>`; };
+const guardarEstoque = (id, n) => mudar(b => { if (n == null) delete b.estoque[id]; else b.estoque[id] = n; });
 const custoDe = id => campo(ler().custos['p:' + id]);
 const guardarCusto = (id, c) => mudar(b => { if (c == null) delete b.custos['p:' + id]; else b.custos['p:' + id] = c; });
 
@@ -405,8 +419,9 @@ const guardarCusto = (id, c) => mudar(b => { if (c == null) delete b.custos['p:'
 function maiorProduto() {
   const b = ler(), ids = [...b.vendas.flatMap(v => v.itens), ...b.entradas.map(e => e.item)].filter(i => i.t === 'p').map(i => +i.ref);
   Object.keys(b.custos).forEach(k => { if (k[0] === 'p') ids.push(+k.slice(2)); });
+  Object.keys(b.estoque).forEach(k => ids.push(+k));
   return ids.reduce((m, n) => Math.max(m, n || 0), 0);
 }
 const botaoCalculadora = () => `<button class="btn ghost" data-v="calculadora">${CALC}Calculadora de preço</button>`;
-return { secaoAgenda, botaoCalculadora, telaCaixa, maiorProduto, custoDe, guardarCusto, valor };
+return { secaoAgenda, botaoCalculadora, telaCaixa, maiorProduto, estoqueDe, seloEstoque, guardarEstoque, custoDe, guardarCusto, valor };
 };

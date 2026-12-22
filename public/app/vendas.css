@@ -124,3 +124,8 @@ button.v-dia:hover{background:var(--fill)}
 .a-ic{align-items:center}
 .btn.v-vendi{height:36px;padding:0 14px;font-size:13.5px;margin-right:4px;box-shadow:0 0 14px -4px rgba(30,155,255,.8)}
 @media(max-width:639px){.a-row:has(.a-th){grid-template-columns:56px auto 1fr auto;grid-template-areas:"th inf inf pr" "th sw ic ic"}}
+
+/* quantidade disponível */
+.a-inf .v-est{color:var(--ok);font-weight:600}
+.a-inf .v-est.pouco{color:#FFC14D}
+.a-inf .v-est.zero{color:var(--bad)}
