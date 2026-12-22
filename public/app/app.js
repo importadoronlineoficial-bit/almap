@@ -99,9 +99,23 @@ const SLIDES0 = [
   { k: 'Assistência técnica', t: 'Tela quebrada? Resolvemos hoje.', d: 'Orçamento rápido, peças de qualidade e garantia de 90 dias.', cta: 'Pedir orçamento', go: 'assistencia', a: 'stand', c: ['#2a2d2c', '#1e9bff'] }
 ];
 
+/* ---------- banner da capa ----------
+   Dois formatos: imagem ao lado do texto (padrão) ou s.modo 'larga', com a arte cobrindo o banner.
+   Na arte larga, s.larga é a imagem do computador e s.alta (opcional) a do celular; os textos são opcionais.
+   O painel usa esta mesma função para mostrar como o banner vai ficar. */
+const arrowI = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.8);
+function slideHTML(s, on) {
+  const larga = s.modo === 'larga' && s.larga, link = s.open ? `data-open="${esc(s.open)}"` : s.loja ? `data-loja="${esc(s.loja)}"` : `data-go="${esc(s.go || 'assistencia')}"`;
+  const txt = (s.k ? `<span class="kick">${esc(s.k)}</span>` : '') + (s.t ? `<h1>${esc(s.t)}</h1>` : '') + (s.d ? `<p>${esc(s.d)}</p>` : '') + (s.cta ? `<button class="btn acc" ${link}>${esc(s.cta)} ${arrowI}</button>` : '');
+  if (!larga) return `<div class="slide ${on ? 'on' : ''}" aria-hidden="${!on}"><div class="stxt">${txt}</div><div class="sart">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div></div>`;
+  const pic = (cls, alt) => `<picture class="${cls}">${s.alta ? `<source media="(max-width:599px)" srcset="${esc(s.alta)}">` : ''}<img src="${esc(s.larga)}" alt="${esc(alt)}"></picture>`;
+  return `<div class="slide larga ${s.alta ? 'alta' : ''} ${txt ? 'txt' : ''} ${on ? 'on' : ''}" aria-hidden="${!on}">${pic('sbg', '')}${pic('sfg', s.t ? '' : s.k || 'Promoção da loja')}<button class="slink" ${link} aria-label="${esc(s.t || s.cta || 'Ver a promoção')}"></button>${txt ? `<div class="stxt">${txt}</div>` : ''}</div>`;
+}
+
 /* exemplos de fábrica, usados pelo painel para começar e para restaurar */
 window.ALMAP_PADRAO = JSON.parse(JSON.stringify({ loja: LOJA, produtos: P, servicos: SERVICOS, slides: SLIDES0, cats: CATS, marcas: MARCAS }));
 window.ALMAP_ART = art;
+window.ALMAP_SLIDE = slideHTML;
 if (window.ALMAP_ADMIN) return;
 
 /* ---------- dados do painel administrativo ----------
@@ -132,7 +146,6 @@ const save = () => { try { localStorage.setItem('almap.loja', JSON.stringify({ c
 /* ---------- ícones ---------- */
 const heart = svg('<path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9C20 15.4 12 20 12 20z"/>');
 const plusI = svg('<path d="M12 5v14M5 12h14"/>', 2);
-const arrowI = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.8);
 const closeI = svg('<path d="M6 6l12 12M18 6 6 18"/>');
 const bagI = svg('<path d="M5.5 8h13l-1 12h-11z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>', 1.5);
 const toolI = svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>');
@@ -158,8 +171,7 @@ const card = p => `<article class="pc" data-open="${p.id}" role="button" tabinde
 
 const SLIDES = SLIDES0;
 function renderHero() {
-  $('slides').innerHTML = SLIDES.map((s, i) => `<div class="slide ${i === bi ? 'on' : ''}" aria-hidden="${i !== bi}"><div class="stxt"><span class="kick">${esc(s.k)}</span><h1>${esc(s.t)}</h1><p>${esc(s.d)}</p>
-<button class="btn acc" ${s.open ? `data-open="${s.open}"` : s.loja ? `data-loja="${s.loja}"` : `data-go="${s.go}"`}>${esc(s.cta)} ${arrowI}</button></div><div class="sart">${s.foto ? `<img class="foto" src="${esc(s.foto)}" alt="">` : art(s.a, s.c)}</div></div>`).join('');
+  $('slides').innerHTML = SLIDES.map((s, i) => slideHTML(s, i === bi)).join('');
   $('dots').innerHTML = SLIDES.map((s, i) => `<button class="${i === bi ? 'on' : ''}" data-bi="${i}" aria-label="Destaque ${i + 1}"><i></i></button>`).join('');
 }
 let bi = 0, bAte = 0;

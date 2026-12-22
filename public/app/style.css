@@ -155,6 +155,35 @@ body.scrolled #site{box-shadow:0 1px 0 var(--hair)}
 .arrows .ib{color:#fff;background:rgba(255,255,255,.08);backdrop-filter:blur(8px)}
 .arrows .ib:hover{background:rgba(255,255,255,.16)}
 
+/* banner com arte larga: a arte aparece inteira e as sobras viram um fundo desfocado dela mesma */
+.slides:has(.larga){display:grid;grid-template-columns:minmax(0,1fr)}
+.slide.larga{position:relative;inset:auto;grid-area:1/1}
+.larga .sbg,.larga .sfg{position:absolute;inset:0;display:block;overflow:hidden}
+.larga picture img{width:100%;height:100%;object-fit:contain}
+.larga .sbg img{object-fit:cover;filter:blur(26px) brightness(.55);transform:scale(1.15)}
+.larga.alta .sfg{inset:-3%}
+.larga.txt::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(2,5,10,.86),rgba(2,5,10,.5) 55%,transparent 85%)}
+.slink{position:absolute;inset:0;z-index:1;width:100%}
+.slink:active:not(:disabled){transform:none}
+.slink:focus-visible{outline-offset:-6px;border-radius:var(--r-xl)}
+.larga .stxt{pointer-events:none}
+.larga .stxt .btn{pointer-events:auto}
+.larga .stxt p{color:rgba(255,255,255,.85)}
+.larga .stxt>:last-child{margin-bottom:0}
+@media(max-width:999px){
+  /* sem arte própria para celular: arte inteira em cima, textos embaixo */
+  .larga.txt:not(.alta){padding-top:0;grid-template-rows:auto 1fr}
+  .larga.txt:not(.alta) .sfg{position:relative;margin:0 -24px 22px}
+  .larga.txt:not(.alta) .sfg img{height:auto;max-height:340px}
+  .larga.txt:not(.alta) .stxt h1{font-size:32px}
+  .larga.txt:not(.alta) .sbg img{filter:blur(26px) brightness(.3)}
+  .larga.txt:not(.alta)::after{content:none}
+}
+@media(min-width:1000px){
+  .larga .sfg,.larga.alta .sfg{inset:-3%}
+  .larga.txt::after{background:linear-gradient(90deg,rgba(2,5,10,.86),rgba(2,5,10,.55) 40%,transparent 68%)}
+}
+
 /* ---------- botões ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 24px;border-radius:var(--r-pill);font-weight:600;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
 .btn svg{width:18px;height:18px;flex:none;transition:transform .25s var(--ease)}
