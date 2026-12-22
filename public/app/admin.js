@@ -128,7 +128,7 @@ const head = (t, d, acoes = '') => `<header class="a-head"><div><h1>${t}</h1>${d
 function telaResumo() {
   const P = D.produtos, at = P.filter(p => p.ativo !== false), of = at.filter(p => +p.o > +p.p);
   const avisos = [];
-  if (!D.loja.whatsapp) avisos.push(['O WhatsApp da loja não está preenchido. Sem ele, os orçamentos da assistência não chegam até você.', 'loja']);
+  if (!D.loja.whatsapp) avisos.push(['O WhatsApp da loja não está preenchido. Sem ele, os pedidos e orçamentos não chegam até você.', 'loja']);
   if (!D.loja.instagram) avisos.push(['O Instagram da loja não está preenchido.', 'loja']);
   const semFoto = at.filter(p => !p.foto).length;
   if (semFoto) avisos.push([`${semFoto} ${semFoto === 1 ? 'produto ativo ainda usa' : 'produtos ativos ainda usam'} ilustração no lugar da foto.`, 'produtos']);
@@ -295,7 +295,7 @@ function telaLoja() {
   $('amain').innerHTML = head('Dados da loja', 'Contatos, redes sociais e regras de frete e parcelamento.') + `
 <form class="f a-form a-panel" id="floja">
 <label for="ln">Nome da loja</label><input id="ln" maxlength="60" value="${esc(L.nome)}">
-<label for="lw">WhatsApp</label><input id="lw" type="tel" inputmode="numeric" autocomplete="tel-national" value="${esc(fmtTel(L.whatsapp))}" placeholder="(11) 98765-4321"><p class="hint">Os pedidos de orçamento da assistência abrem direto nesta conversa.</p>
+<label for="lw">WhatsApp</label><input id="lw" type="tel" inputmode="numeric" autocomplete="tel-national" value="${esc(fmtTel(L.whatsapp))}" placeholder="(11) 98765-4321"><p class="hint">Os pedidos do carrinho e os orçamentos da assistência abrem direto nesta conversa.</p>
 <div class="two"><div><label for="li">Instagram</label><input id="li" value="${esc(L.instagram)}" placeholder="@almapacessorios"></div>
 <div><label for="lf">Facebook (link da página)</label><input id="lf" inputmode="url" value="${esc(L.facebook)}" placeholder="https://facebook.com/..."></div></div>
 <div class="two"><div><label for="lfg">Frete grátis acima de (R$)</label><input id="lfg" inputmode="decimal" value="${fmt(L.freteGratis)}"></div>
