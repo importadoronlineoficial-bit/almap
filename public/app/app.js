@@ -10,6 +10,7 @@ const LOJA = {
   instagram: '',   // ex.: 'almapacessorios' (sem @)
   facebook: '',    // oculto: página invadida. Quando recuperar, use 'https://www.facebook.com/almap.acessorios'
   whatsapp: '',    // ex.: '5511999999999' (DDI + DDD + número)
+  endereco: 'Centro, São Gabriel da Palha, ES',
   freteGratis: 199,
   parcelas: 10
 };
@@ -395,6 +396,7 @@ function renderDept() {
 <div class="social">${socBtn('instagram', 'Instagram')}${socBtn('facebook', 'Facebook')}${socBtn('whatsapp', 'WhatsApp')}</div></div>`;
   /* botão que acompanha a página; só aparece com o número preenchido */
   if ($('zap')) { $('zap').innerHTML = SOC.whatsapp + '<span>Fale conosco</span>'; $('zap').hidden = !LOJA.whatsapp; }
+  $('endereco').textContent = LOJA.endereco || '';
   $('social').innerHTML = socBtn('instagram', 'Instagram') + socBtn('facebook', 'Facebook') + socBtn('whatsapp', 'WhatsApp');
 }
 
