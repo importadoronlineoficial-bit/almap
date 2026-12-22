@@ -8,6 +8,10 @@ const K = 'almap.vendas';
 const PAGS = ['Pix', 'Dinheiro', 'Cartão de débito', 'Cartão de crédito'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const TIPOS = { p: 'Produto', s: 'Assistência', o: 'Outro' };
+/* situação de cada registro; só "vendeu" entra no caixa */
+const SITS = { v: 'Vendeu', c: 'No carrinho', r: 'Tirou do carrinho', d: 'Desistiu', x: 'Devolveu' };
+const vendeu = v => v.sit === 'v';
+const ponto = k => `<i class="pt pt-${k}"></i>`;
 const ESQ = svg('<path d="m15 6-6 6 6 6"/>', 2), DIR = svg('<path d="m9 6 6 6-6 6"/>', 2), CALC = svg('<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 7.5h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'), BAIXA = svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>');
 
 /* ---------- números e datas ---------- */
@@ -43,7 +47,7 @@ function arrumar(x) {
   if (!x || typeof x !== 'object') return r;
   (Array.isArray(x.vendas) ? x.vendas : []).forEach(v => {
     const itens = (v && Array.isArray(v.itens) ? v.itens : []).map(lerItem).filter(Boolean);
-    if (v && v.id && diaOk(v.dia) && itens.length) r.vendas.push({ id: String(v.id), dia: v.dia, hora: horaOk(v.hora) ? v.hora : '00:00', itens, pag: String(v.pag || ''), cliente: String(v.cliente || ''), obs: String(v.obs || '') });
+    if (v && v.id && diaOk(v.dia) && itens.length) r.vendas.push({ id: String(v.id), sit: SITS[v.sit] ? v.sit : 'v', dia: v.dia, hora: horaOk(v.hora) ? v.hora : '00:00', itens, pag: String(v.pag || ''), cliente: String(v.cliente || ''), obs: String(v.obs || '') });
   });
   (Array.isArray(x.entradas) ? x.entradas : []).forEach(e => {
     const i = lerItem(e && e.item);
@@ -71,7 +75,7 @@ const total = v => cent(v.itens.reduce((s, i) => s + totItem(i), 0));
 
 /* contas de um mês ('2026-12') */
 function contas(b, mes) {
-  const vendas = b.vendas.filter(v => v.dia.startsWith(mes)).sort(ordem), entradas = b.entradas.filter(e => e.dia.startsWith(mes)).sort(ordem);
+  const vendas = b.vendas.filter(v => vendeu(v) && v.dia.startsWith(mes)).sort(ordem), entradas = b.entradas.filter(e => e.dia.startsWith(mes)).sort(ordem);
   const r = { vendas, entradas, vendido: 0, lucro: 0, comCusto: 0, semCusto: 0, valorSemCusto: 0, compras: 0, comprasSemCusto: 0, itens: [] };
   const m = new Map(), pega = i => { const k = chave(i); if (!m.has(k)) m.set(k, { t: i.t, n: i.n, entrou: 0, saiu: 0, vendido: 0, lucro: 0, comCusto: 0, semCusto: 0 }); const o = m.get(k); o.n = i.n; return o; };
   entradas.forEach(({ item: i }) => { pega(i).entrou += i.q; if (i.c == null) r.comprasSemCusto++; else r.compras += i.q * i.c; });
@@ -88,31 +92,42 @@ function contas(b, mes) {
 }
 
 /* ---------- mês na tela ---------- */
-let mes = hoje().slice(0, 7), dia = hoje();
+let mes = hoje().slice(0, 7), dia = hoje(), modo = 'mes';
 const nomeMes = m => `${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+const maisDias = (k, n) => { const [y, m, d] = k.split('-').map(Number); return diaDe(new Date(y, m - 1, d + n)); };
+const semanaDe = k => { const [y, m, d] = k.split('-').map(Number), ini = maisDias(k, -new Date(y, m - 1, d).getDay()); return Array.from({ length: 7 }, (_, i) => maisDias(ini, i)); };
 function andar(n) {
   const [y, m] = mes.split('-').map(Number); mes = diaDe(new Date(y, m - 1 + n, 1)).slice(0, 7);
   dia = hoje().startsWith(mes) ? hoje() : (ler().vendas.filter(v => v.dia.startsWith(mes)).sort(ordem)[0] || { dia: mes + '-01' }).dia;
 }
-const barraMes = () => `<div class="v-mes"><button class="ib" data-v="mes:-1" aria-label="Mês anterior">${ESQ}</button><b aria-live="polite">${nomeMes(mes)}</b><button class="ib" data-v="mes:1" aria-label="Próximo mês">${DIR}</button>${hoje().startsWith(mes) ? '' : '<button class="btn ghost sm" data-v="hoje">Hoje</button>'}</div>`;
+const barra = (a, titulo, oque) => `<div class="v-mes"><button class="ib" data-v="${a}:-1" aria-label="${oque} anterior">${ESQ}</button><b aria-live="polite">${titulo}</b><button class="ib" data-v="${a}:1" aria-label="${oque} seguinte">${DIR}</button></div>`;
+const barraMes = () => barra('mes', nomeMes(mes), 'Mês');
 
-/* ---------- agenda ---------- */
+/* ---------- agenda (mesmo desenho da agenda do louvorHup) ---------- */
 function htmlAgenda() {
-  const b = ler(), [y, m] = mes.split('-').map(Number), vazios = new Date(y, m - 1, 1).getDay(), dias = new Date(y, m, 0).getDate(), hj = hoje();
-  const porDia = {}; b.vendas.forEach(v => { if (v.dia.startsWith(mes)) (porDia[v.dia] = porDia[v.dia] || []).push(v); });
-  let cel = '<i></i>'.repeat(vazios);
-  for (let d = 1; d <= dias; d++) {
-    const k = `${mes}-${dois(d)}`, l = porDia[k], t = l && cent(l.reduce((s, v) => s + total(v), 0));
-    cel += `<button class="v-dia${l ? ' vendeu' : ''}${k === hj ? ' hoje' : ''}${k === dia ? ' aberto' : ''}" data-v="dia:${k}" aria-pressed="${k === dia}" aria-label="${porExtenso(k)}${k === hj ? ', hoje' : ''}, ${l ? plural(l.length, 'venda', 'vendas') + ', ' + brl(t) : 'nenhuma venda'}"><span>${d}</span>${l ? `<small><b>${brl(t)}</b><em>${l.length}<u> ${l.length === 1 ? 'venda' : 'vendas'}</u></em></small>` : ''}</button>`;
-  }
-  const l = (porDia[dia] || []).sort(ordem), t = cent(l.reduce((s, v) => s + total(v), 0));
+  const vs = ler().vendas.sort(ordem), hj = hoje(), sem = semanaDe(dia), porDia = {};
+  vs.forEach(v => { (porDia[v.dia] = porDia[v.dia] || []).push(v); });
+  const celula = k => {
+    const l = porDia[k] || [], n = l.filter(vendeu).length, sits = Object.keys(SITS).filter(x => l.some(v => v.sit === x));
+    if (modo === 'mes' && !k.startsWith(mes)) return `<span class="v-dia fora" aria-hidden="true"><span>${+k.slice(8)}</span></span>`;
+    return `<button class="v-dia${n ? ' vendeu' : ''}${k === hj ? ' hoje' : ''}${k === dia ? ' aberto' : ''}" data-v="dia:${k}" aria-pressed="${k === dia}" aria-label="${porExtenso(k)}${k === hj ? ', hoje' : ''}, ${sits.length ? sits.map(x => `${SITS[x]}: ${l.filter(v => v.sit === x).length}`).join(', ') : 'nada registrado'}"><span>${+k.slice(8)}</span><em>${sits.map(ponto).join('')}</em></button>`;
+  };
+  let dias = sem;
+  if (modo === 'mes') { const ini = semanaDe(mes + '-01')[0]; dias = []; for (let k = ini; k.slice(0, 7) <= mes; k = maisDias(k, 7)) dias.push(...semanaDe(k)); }
+  const titulo = modo === 'sem' ? `${+sem[0].slice(8)}${sem[0].slice(0, 7) === sem[6].slice(0, 7) ? '' : ' de ' + MESES[+sem[0].slice(5, 7) - 1].toLowerCase()} a ${porExtenso(sem[6])}` : nomeMes(mes);
+  const doMes = Object.keys(porDia).filter(k => k.startsWith(mes)).sort().reverse();
+  const doDia = (k, vazio) => { const l = porDia[k] || [], ok = l.filter(vendeu); return `<div class="v-lado-h"><h3>${porExtenso(k)}</h3>${ok.length ? `<p>${plural(ok.length, 'venda', 'vendas')} · <b>${brl(cent(ok.reduce((t, v) => t + total(v), 0)))}</b></p>` : ''}</div>${l.length ? `<ul class="v-lista">${l.map(linhaVenda).join('')}</ul>` : vazio}`; };
+  const longe = modo === 'sem' ? !sem.includes(hj) : !hj.startsWith(mes);
   return `<div class="v-cab"><h2>Agenda de vendas</h2><button class="btn acc sm" data-v="venda">${I.plus}Registrar venda</button></div>
-<div class="v-agenda"><div class="v-cal">${barraMes()}<div class="v-sem" aria-hidden="true">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(s => `<span>${s}</span>`).join('')}</div><div class="v-grade">${cel}</div></div>
-<div class="v-lado"><div class="v-lado-h"><h3>${porExtenso(dia)}</h3>${l.length ? `<p>${plural(l.length, 'venda', 'vendas')} · <b>${brl(t)}</b></p>` : ''}</div>
-${l.length ? `<ul class="v-lista">${l.map(linhaVenda).join('')}</ul>` : '<p class="v-nada">Nenhuma venda neste dia.</p>'}
-${dia <= hj ? `<button class="btn ghost sm" data-v="venda:${dia}">${I.plus}Registrar neste dia</button>` : ''}</div></div>`;
+<div class="v-agenda"><div class="v-cal"><div class="v-seg">${[['mes', 'Mês'], ['sem', 'Semana'], ['lista', 'Lista']].map(([k, n]) => `<button class="${modo === k ? 'on' : ''}" aria-pressed="${modo === k}" data-v="ver:${k}">${n}</button>`).join('')}</div>
+${modo === 'sem' ? barra('semana', titulo, 'Semana') : barraMes()}
+${modo === 'lista' ? (doMes.length ? doMes.map(k => `<div class="v-bloco">${doDia(k, '')}</div>`).join('') : '<p class="v-nada">Nada registrado neste mês.</p>')
+    : `<div class="v-sem" aria-hidden="true">${[...'DSTQQSS'].map(x => `<span>${x}</span>`).join('')}</div><div class="v-grade">${dias.map(celula).join('')}</div>`}
+<div class="v-leg">${Object.entries(SITS).map(([k, n]) => `<span>${ponto(k)}${n}</span>`).join('')}${modo === 'lista' ? '' : '<span><i class="pt hj"></i>Hoje</span>'}${longe ? '<button data-v="hoje">Voltar para hoje</button>' : ''}</div></div>
+${modo === 'lista' ? '' : `<div class="v-lado">${doDia(dia, '<p class="v-nada">Nada registrado neste dia.</p>')}
+${dia <= hj ? `<button class="btn ghost sm" data-v="venda:${dia}">${I.plus}Registrar neste dia</button>` : ''}</div>`}</div>`;
 }
-const linhaVenda = v => `<li><button data-v="editar:${esc(v.id)}"><time>${v.hora}</time><span><b>${v.itens.map(i => (i.q > 1 ? i.q + 'x ' : '') + esc(i.n)).join('<br>')}</b><small>${[v.pag, v.cliente, v.obs].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${brl(total(v))}</strong></button></li>`;
+const linhaVenda = v => `<li class="${vendeu(v) ? '' : 'nao'}"><button data-v="editar:${esc(v.id)}"><time>${v.hora}</time><span><b>${v.itens.map(i => (i.q > 1 ? i.q + 'x ' : '') + esc(i.n)).join('<br>')}</b><small><span class="v-sit">${ponto(v.sit)}${SITS[v.sit]}</span>${[v.pag, v.cliente, v.obs].filter(Boolean).map(x => ' · ' + esc(x)).join('')}</small></span><strong>${brl(total(v))}</strong></button></li>`;
 const secaoAgenda = () => `<section class="a-sec" id="v-agenda">${htmlAgenda()}</section>`;
 
 /* ---------- caixa ---------- */
@@ -132,13 +147,13 @@ ${c.semCusto ? `<ul class="a-avisos v-aviso"><li><i>${I.warn}</i><span>Falta diz
 <section class="a-sec"><h2>Movimento do mês</h2>${mov.length ? `<ul class="v-lista v-mov">${mov.map(({ v, e }) => v
     ? linhaVenda(v).replace('<time>', `<time><em>${v.dia.slice(8)}/${v.dia.slice(5, 7)}</em>`)
     : `<li class="ent"><button data-v="editar-entrada:${esc(e.id)}"><time><em>${e.dia.slice(8)}/${e.dia.slice(5, 7)}</em>${e.hora}</time><span><b>${e.item.q}x ${esc(e.item.n)}</b><small>Entrada de produto${e.obs ? ' · ' + esc(e.obs) : ''}</small></span><strong>${e.item.c == null ? 'sem custo' : '- ' + brl(e.item.q * e.item.c)}</strong></button></li>`).join('')}</ul>` : '<p class="v-nada">Nenhum registro neste mês.</p>'}</section>
-<section class="a-sec"><h2>Planilha</h2><p class="a-nota">Abre no Excel e no Google Planilhas, com vendas, entradas e resumo.</p><div class="a-atalhos"><button class="btn ghost sm" data-v="planilha:mes" ${mov.length ? '' : 'disabled'}>${BAIXA}Baixar ${nomeMes(mes).toLowerCase()}</button><button class="btn ghost sm" data-v="planilha:tudo" ${b.vendas.length + b.entradas.length ? '' : 'disabled'}>${BAIXA}Baixar tudo</button></div></section>
+<section class="a-sec"><h2>Planilha</h2><p class="a-nota">Abre no Excel e no Google Planilhas, com vendas, não vendidos, entradas e resumo.</p><div class="a-atalhos"><button class="btn ghost sm" data-v="planilha:mes" ${mov.length || b.vendas.some(v => v.dia.startsWith(mes)) ? '' : 'disabled'}>${BAIXA}Baixar ${nomeMes(mes).toLowerCase()}</button><button class="btn ghost sm" data-v="planilha:tudo" ${b.vendas.length + b.entradas.length ? '' : 'disabled'}>${BAIXA}Baixar tudo</button></div></section>
 <section class="a-sec"><h2>Cópia de segurança</h2><p class="a-nota">As vendas ficam guardadas só neste aparelho. Baixe uma cópia de vez em quando. Para usar em outro aparelho, abra a cópia por lá.</p><div class="a-atalhos"><button class="btn ghost sm" data-v="copia">Baixar cópia</button><label class="btn ghost sm">Abrir cópia<input type="file" accept=".json,application/json" id="v-restaurar" hidden></label></div></section>`;
   $('v-restaurar').onchange = e => {
     const f = e.target.files[0]; if (!f) return; e.target.value = '';
     f.text().then(t => {
       const bruto = JSON.parse(t); if (!bruto || !Array.isArray(bruto.vendas)) throw 0; const x = arrumar(bruto);
-      modal('Abrir cópia?', `A cópia tem ${plural(x.vendas.length, 'venda', 'vendas')} e ${plural(x.entradas.length, 'entrada', 'entradas')}. O que ainda não está neste aparelho será somado. Nada será apagado.`, () => {
+      modal('Abrir cópia?', `A cópia tem ${plural(x.vendas.length, 'registro', 'registros')} e ${plural(x.entradas.length, 'entrada', 'entradas')}. O que ainda não está neste aparelho será somado. Nada será apagado.`, () => {
         if (mudar(b => { ['vendas', 'entradas'].forEach(k => { const tem = new Set(b[k].map(r => r.id)); x[k].forEach(r => { if (!tem.has(r.id)) { tem.add(r.id); b[k].push(r); } }); }); b.custos = { ...x.custos, ...b.custos }; })) { toast('Cópia aberta'); redesenhar(); }
       }, 'Abrir cópia');
     }).catch(() => toast('Este arquivo não é uma cópia do caixa'));
@@ -166,12 +181,12 @@ const quando = r => `<div class="two"><div><label for="v-dia">Dia</label><input 
 
 function abrirVenda(id, noDia) {
   const v = id && ler().vendas.find(x => x.id === id); if (id && !v) return;
-  F = v || { id: novoId(), dia: noDia || hoje(), hora: agora(), itens: [itemVazio()], pag: '', cliente: '', obs: '', novo: true };
+  F = v || { id: novoId(), dia: noDia || hoje(), hora: agora(), itens: [itemVazio()], pag: '', cliente: '', obs: '', sit: 'v', novo: true };
   desenharVenda(); abrirEditor();
 }
 function desenharVenda() {
-  $('editor').innerHTML = edHead(F.novo ? 'Registrar venda' : 'Editar venda') + `<form class="f a-form" id="v-form" novalidate>${quando(F)}
-${F.itens.map((i, n) => `<fieldset class="v-item"><div class="v-item-h"><label for="v-i${n}">${F.itens.length > 1 ? `Item ${n + 1}` : 'O que vendeu'}</label>${F.itens.length > 1 ? `<button type="button" class="ib" data-v="tirar:${n}" aria-label="Remover item ${n + 1}">${I.close}</button>` : ''}</div>
+  $('editor').innerHTML = edHead(F.novo ? 'Registrar venda' : 'Editar registro') + `<form class="f a-form" id="v-form" novalidate><label>O que aconteceu</label><div class="chips v-sits">${Object.entries(SITS).map(([k, n]) => `<button type="button" class="${F.sit === k ? 'on' : ''}" aria-pressed="${F.sit === k}" data-v="sit:${k}">${ponto(k)}${n}</button>`).join('')}</div><p class="hint">Só "Vendeu" entra no caixa. Se o cliente devolver, abra a venda e troque para "Devolveu".</p>${quando(F)}
+${F.itens.map((i, n) => `<fieldset class="v-item"><div class="v-item-h"><label for="v-i${n}">${F.itens.length > 1 ? `Item ${n + 1}` : 'Produto ou serviço'}</label>${F.itens.length > 1 ? `<button type="button" class="ib" data-v="tirar:${n}" aria-label="Remover item ${n + 1}">${I.close}</button>` : ''}</div>
 <div class="sel"><select id="v-i${n}" data-vi="${n}">${opcoes(i)}</select></div>${i.t === 'o' ? `<label for="v-n${n}">Nome</label><input id="v-n${n}" maxlength="80" value="${esc(i.n)}" placeholder="O que foi vendido">` : ''}
 <div class="v-tres"><div><label for="v-q${n}">Quantidade</label><input id="v-q${n}" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${i.q}"></div>
 <div><label for="v-p${n}">Preço de cada</label><input id="v-p${n}" inputmode="decimal" value="${campo(i.p)}" placeholder="89,90"></div>
@@ -180,17 +195,17 @@ ${F.itens.map((i, n) => `<fieldset class="v-item"><div class="v-item-h"><label f
 <label>Forma de pagamento</label><div class="chips">${PAGS.map(p => `<button type="button" class="${F.pag === p ? 'on' : ''}" aria-pressed="${F.pag === p}" data-v="pag:${p}">${p}</button>`).join('')}</div>
 <label for="v-cli">Cliente</label><input id="v-cli" maxlength="60" value="${esc(F.cliente)}" placeholder="Opcional" autocomplete="off">
 <label for="v-obs">Observação</label><input id="v-obs" maxlength="140" value="${esc(F.obs)}" placeholder="Opcional" autocomplete="off">
-<div class="a-ft v-ft"><p id="v-total" aria-live="polite"></p>${F.novo ? '' : '<button type="button" class="btn ghost" data-v="excluir">Excluir</button>'}<button class="btn acc" type="submit">Salvar venda</button></div></form>`;
+<div class="a-ft v-ft"><p id="v-total" aria-live="polite"></p>${F.novo ? '' : '<button type="button" class="btn ghost" data-v="excluir">Excluir</button>'}<button class="btn acc" type="submit">Salvar</button></div></form>`;
   const soma = () => { lerVenda(); $('v-total').innerHTML = `Total <b>${brl(total({ itens: F.itens.map(i => ({ ...i, p: i.p || 0, q: i.q || 0 })) }))}</b>`; };
   $('v-form').oninput = soma; soma();
   $('editor').querySelectorAll('[data-vi]').forEach(s => { s.onchange = () => { lerVenda(); const n = s.dataset.vi; escolher(F.itens[+n], s.value); redesenharForm(desenharVenda); $((F.itens[+n].t === 'o' ? 'v-n' : 'v-i') + n).focus(); }; });
   $('v-form').onsubmit = e => {
     e.preventDefault(); lerVenda();
     if (!quandoOk()) return;
-    for (const [n, i] of F.itens.entries()) if (!itemOk(i, n, true)) return;
+    for (const [n, i] of F.itens.entries()) if (!itemOk(i, n, F.sit === 'v' || F.sit === 'x')) return;
     const { novo, ...v } = F;
     if (!mudar(b => { const k = b.vendas.findIndex(x => x.id === v.id); if (k >= 0) b.vendas[k] = v; else b.vendas.push(v); v.itens.forEach(i => { if (i.t !== 'o' && i.c != null) b.custos[chave(i)] = i.c; }); })) return;
-    pronto(v, 'Venda salva');
+    pronto(v, vendeu(v) ? 'Venda salva' : 'Registro salvo');
   };
 }
 function redesenharForm(fn) { const y = $('v-form').scrollTop; fn(); $('v-form').scrollTop = y; }
@@ -213,6 +228,7 @@ function itemOk(i, n, comPreco) {
   if (!i.n) return falta('Escreva o nome', 'v-n' + n);
   if (!i.q) return falta('Confira a quantidade', 'v-q' + n);
   if (comPreco && i.p == null) return falta('Confira o preço', 'v-p' + n);
+  if (i.p == null && $('v-p' + n) && $('v-p' + n).value.trim()) return falta('Confira o preço', 'v-p' + n);
   if (i.c == null && $('v-c' + n).value.trim()) return falta('Confira o custo', 'v-c' + n);
   return true;
 }
@@ -244,7 +260,7 @@ function desenharEntrada() {
 /* custos que faltam nas vendas do mês */
 function abrirCustos() {
   const b = ler(), m = new Map(), doMes = mes;
-  b.vendas.filter(v => v.dia.startsWith(doMes)).forEach(v => v.itens.forEach(i => { if (i.c == null) { const k = chave(i), o = m.get(k) || { n: i.n, q: 0 }; o.q += i.q; m.set(k, o); } }));
+  b.vendas.filter(v => vendeu(v) && v.dia.startsWith(doMes)).forEach(v => v.itens.forEach(i => { if (i.c == null) { const k = chave(i), o = m.get(k) || { n: i.n, q: 0 }; o.q += i.q; m.set(k, o); } }));
   const l = [...m.entries()];
   $('editor').innerHTML = edHead('Quanto custou?') + `<form class="f a-form" id="v-form" novalidate><p class="hint">Escreva quanto a loja pagou em cada unidade. Pode deixar em branco o que não souber.</p>
 ${l.map(([k, o], n) => `<label for="v-c${n}">${esc(o.n)} (${plural(o.q, 'vendido', 'vendidos')})</label><input id="v-c${n}" inputmode="decimal" value="${campo(b.custos[k])}" placeholder="Custo de cada, em R$">`).join('')}
@@ -252,7 +268,7 @@ ${l.map(([k, o], n) => `<label for="v-c${n}">${esc(o.n)} (${plural(o.q, 'vendido
   $('v-form').onsubmit = e => {
     e.preventDefault(); const novos = {};
     for (const [n, [k]] of l.entries()) { const t = $('v-c' + n).value.trim(), c = valor(t); if (t && c == null) { falta('Confira o custo', 'v-c' + n); return; } if (c != null) novos[k] = c; }
-    if (!mudar(x => { x.vendas.forEach(v => { if (v.dia.startsWith(doMes)) v.itens.forEach(i => { if (i.c == null && chave(i) in novos) i.c = novos[chave(i)]; }); }); Object.entries(novos).forEach(([k, c]) => { if (k[0] !== 'o') x.custos[k] = c; }); })) return;
+    if (!mudar(x => { x.vendas.forEach(v => { if (vendeu(v) && v.dia.startsWith(doMes)) v.itens.forEach(i => { if (i.c == null && chave(i) in novos) i.c = novos[chave(i)]; }); }); Object.entries(novos).forEach(([k, c]) => { if (k[0] !== 'o') x.custos[k] = c; }); })) return;
     fecharEditor(); toast('Custos salvos'); redesenhar();
   };
   abrirEditor();
@@ -306,11 +322,13 @@ function planilha(tudo) {
   const din = v => v == null ? NI : { v: cent(v), s: 1 }, T = t => ({ t, s: 4 });
   const vendas = [['Data', 'Horário', 'Item', 'Tipo', 'Quantidade', 'Preço de cada', 'Total', 'Custo de cada', 'Lucro', 'Pagamento', 'Cliente', 'Observação'].map(T)];
   c.vendas.forEach(v => v.itens.forEach(i => vendas.push([data(v.dia), hora(v.hora), i.n, TIPOS[i.t], { v: i.q }, din(i.p), din(totItem(i)), din(i.c), din(i.c == null ? null : totItem(i) - i.q * i.c), v.pag, v.cliente, v.obs])));
+  const nao = [['Data', 'Horário', 'Situação', 'Item', 'Quantidade', 'Preço de cada', 'Total', 'Cliente', 'Observação'].map(T)];
+  b.vendas.filter(v => !vendeu(v) && v.dia.startsWith(tudo ? '' : mes)).sort(ordem).forEach(v => v.itens.forEach(i => nao.push([data(v.dia), hora(v.hora), SITS[v.sit], i.n, { v: i.q }, din(i.p), din(totItem(i)), v.cliente, v.obs])));
   const ent = [['Data', 'Horário', 'Produto', 'Quantidade', 'Custo de cada', 'Total', 'Observação'].map(T)];
   c.entradas.forEach(({ dia, hora: h, item: i, obs }) => ent.push([data(dia), hora(h), i.n, { v: i.q }, din(i.c), din(i.c == null ? null : i.q * i.c), obs]));
   const res = [[T('Período'), tudo ? 'Tudo' : nomeMes(mes)], [T('Vendido'), din(c.vendido)], [T(c.semCusto ? 'Lucro (só itens com custo informado)' : 'Lucro nas vendas'), din(!c.comCusto && c.semCusto ? null : c.lucro)], [T('Itens vendidos sem custo'), { v: c.semCusto }], [T('Gasto comprando produtos'), din(c.compras)], [], ['Item', 'Entrou', 'Saiu', 'Vendido', 'Lucro'].map(T)];
   c.itens.forEach(i => res.push([i.n, { v: i.entrou }, { v: i.saiu }, din(i.vendido), !i.saiu ? '' : din(i.comCusto ? i.lucro : null)]));
-  baixar(`almap-vendas-${tudo ? 'tudo' : mes}.xlsx`, xlsx([['Vendas', vendas, [12, 10, 32, 13, 12, 14, 14, 14, 14, 18, 20, 30]], ['Entradas', ent, [12, 10, 32, 12, 14, 14, 30]], ['Resumo', res, [38, 16, 10, 14, 14]]]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  baixar(`almap-vendas-${tudo ? 'tudo' : mes}.xlsx`, xlsx([['Vendas', vendas, [12, 10, 32, 13, 12, 14, 14, 14, 14, 18, 20, 30]], ['Não vendidos', nao, [12, 10, 18, 32, 12, 14, 14, 20, 30]], ['Entradas', ent, [12, 10, 32, 12, 14, 14, 30]], ['Resumo', res, [38, 16, 10, 14, 14]]]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   toast('Planilha baixada');
 }
 function xlsx(abas) {
@@ -344,6 +362,7 @@ function zip(arq) {
 }
 
 /* ---------- cliques ---------- */
+function marcar(t, perto = t) { perto.parentElement.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); }
 function atualizarMes() { if ($('v-agenda')) $('v-agenda').innerHTML = htmlAgenda(); else telaCaixa(); }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-v]'); if (!t || t.disabled) return;
@@ -351,7 +370,10 @@ document.addEventListener('click', e => {
   const volta = () => document.querySelector(`[data-v="${a}:${x}"]`)?.focus({ preventScroll: true });
   if (a === 'mes') { andar(+x); atualizarMes(); volta(); }
   else if (a === 'hoje') { dia = hoje(); mes = dia.slice(0, 7); atualizarMes(); }
-  else if (a === 'dia') { dia = x; atualizarMes(); volta(); }
+  else if (a === 'semana') { dia = maisDias(dia, 7 * x); mes = dia.slice(0, 7); atualizarMes(); volta(); }
+  else if (a === 'ver') { modo = x; atualizarMes(); volta(); }
+  else if (a === 'dia') { dia = x; mes = x.slice(0, 7); atualizarMes(); volta(); }
+  else if (a === 'sit') { F.sit = x; marcar(t); }
   else if (a === 'venda') abrirVenda(null, x);
   else if (a === 'editar') abrirVenda(x);
   else if (a === 'entrada') abrirEntrada();
@@ -361,8 +383,8 @@ document.addEventListener('click', e => {
   else if (a === 'modo') { if (C.modo !== x) { C.modo = x; $('k-lucro').value = ''; } contaTela(); $('k-lucro').focus(); }
   else if (a === 'mais') { lerVenda(); F.itens.push(itemVazio()); redesenharForm(desenharVenda); $('v-i' + (F.itens.length - 1)).focus(); }
   else if (a === 'tirar') { lerVenda(); F.itens.splice(+x, 1); redesenharForm(desenharVenda); }
-  else if (a === 'pag') { F.pag = F.pag === x ? '' : x; t.parentElement.querySelectorAll('button').forEach(b => { const on = b.dataset.v === 'pag:' + F.pag; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
-  else if (a === 'excluir') { const r = F, k = r.itens ? 'vendas' : 'entradas'; modal(r.itens ? 'Excluir venda?' : 'Excluir entrada?', `O registro de ${dataBR(r.dia)} às ${r.hora} sai da agenda e do caixa.`, () => { if (mudar(b => { b[k] = b[k].filter(v => v.id !== r.id); })) { fecharEditor(); toast('Registro excluído'); redesenhar(); } }, 'Excluir'); }
+  else if (a === 'pag') { F.pag = F.pag === x ? '' : x; marcar(F.pag ? t : null, t); }
+  else if (a === 'excluir') { const r = F, k = r.itens ? 'vendas' : 'entradas'; modal(r.itens ? 'Excluir registro?' : 'Excluir entrada?', `O registro de ${dataBR(r.dia)} às ${r.hora} sai da agenda e do caixa.`, () => { if (mudar(b => { b[k] = b[k].filter(v => v.id !== r.id); })) { fecharEditor(); toast('Registro excluído'); redesenhar(); } }, 'Excluir'); }
   else if (a === 'planilha') planilha(x === 'tudo');
   else if (a === 'copia') { baixar(`almap-caixa-${hoje()}.json`, JSON.stringify(ler(), null, 1), 'application/json'); toast('Cópia baixada'); }
 });
