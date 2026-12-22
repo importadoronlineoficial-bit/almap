@@ -19,6 +19,16 @@
     // SHA-256 da chave do relatório. A chave em si NÃO fica no repositório, que é público.
     "CHAVE_HASH": "80864ab2d7b551453eebbb28faec198ceb7d51051401d28de035d0522df839cd"
   },
+  // Prévias dos PRs: sem este bloco o "wrangler preview" do Cloudflare falha. Cada prévia tem um banco separado.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "CONTADOR", "class_name": "Contador" }]
+    },
+    "vars": {
+      "ORIGENS": "https://almap.pages.dev,https://almap.louvorhup.workers.dev",
+      "CHAVE_HASH": "80864ab2d7b551453eebbb28faec198ceb7d51051401d28de035d0522df839cd"
+    }
+  },
   "preview_urls": true,
   "workers_dev": true
 }
