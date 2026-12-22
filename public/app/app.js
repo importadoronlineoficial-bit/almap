@@ -393,6 +393,8 @@ function renderDept() {
 <span class="lh">Serviços</span><button data-go="assistencia" class="plain">Assistência técnica</button>
 <span class="lh">Conta</span><button data-go="login" class="plain">Entrar ou criar conta</button><button data-go="pedidos" class="plain">Meus pedidos</button><button data-go="ajuda" class="plain">Ajuda</button>
 <div class="social">${socBtn('instagram', 'Instagram')}${socBtn('facebook', 'Facebook')}${socBtn('whatsapp', 'WhatsApp')}</div></div>`;
+  /* botão que acompanha a página; só aparece com o número preenchido */
+  if ($('zap')) { $('zap').innerHTML = SOC.whatsapp + '<span>Fale conosco</span>'; $('zap').hidden = !LOJA.whatsapp; }
   $('social').innerHTML = socBtn('instagram', 'Instagram') + socBtn('facebook', 'Facebook') + socBtn('whatsapp', 'WhatsApp');
 }
 
@@ -447,7 +449,7 @@ document.addEventListener('click', e => {
   if ('menu' in d) { $('menu').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); return; }
   if ('fechar' in d) { fecharGavetas(); return; }
   if ('instalar' in d) { if (instEv) { instEv.prompt(); instEv = null; } else modal('Instalar no celular', 'No Android: abra o menu do Chrome (⋮) e toque em "Instalar app". No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".'); return; }
-  if (d.soc) { if (d.soc === 'whatsapp') contar.whats(); const u = socUrl(d.soc); if (u) window.open(u, '_blank', 'noopener'); else modal('Em breve', 'O ' + { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp' }[d.soc] + ' da loja ainda não foi configurado nesta amostra.'); return; }
+  if (d.soc) { if (d.soc === 'whatsapp') contar.whats(); let u = socUrl(d.soc); if (u && 'ola' in d) u += '?text=' + encodeURIComponent('Olá! Vim pelo site da ' + LOJA.nome + ' e quero falar com vocês.'); if (u) window.open(u, '_blank', 'noopener'); else modal('Em breve', 'O ' + { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp' }[d.soc] + ' da loja ainda não foi configurado nesta amostra.'); return; }
   if ('share' in d) { const url = location.href; if (navigator.share) navigator.share({ title: document.title, url }).catch(() => {}); else { try { navigator.clipboard.writeText(url).then(() => toast('Link copiado'), () => toast('Não foi possível copiar')); } catch (x) { toast('Não foi possível copiar'); } } return; }
   if (d.cor) { cur.cor = +d.cor; drawProduto(cur.id); return; }
   if (d.mod) { cur.mod = d.mod; drawProduto(cur.id); return; }
