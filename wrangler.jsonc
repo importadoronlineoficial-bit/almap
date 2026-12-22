@@ -1,14 +1,34 @@
-// Cloudflare Worker "almap": serve o site estático da pasta public/.
-// Ligado ao GitHub: cada envio para a main publica o site; outras branches ganham link de prévia.
+// Cloudflare Worker "almap": serve o site estático da pasta public/ e conta as visitas (worker/index.js).
+// Ligado ao GitHub: cada envio para a main publica o site.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "almap",
+  "main": "worker/index.js",
   "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./public"
   },
-  // Prévias dos PRs: sem este bloco o "wrangler preview" do Cloudflare falha.
-  "previews": {},
+  // Banco do contador (Durable Object com SQLite, disponível no plano gratuito).
+  "durable_objects": {
+    "bindings": [{ "name": "CONTADOR", "class_name": "Contador" }]
+  },
+  "migrations": [{ "tag": "contador-v1", "new_sqlite_classes": ["Contador"] }],
+  "vars": {
+    // Endereços cujas visitas contam. Ao ligar um domínio próprio, acrescente aqui (separado por vírgula).
+    "ORIGENS": "https://almap.pages.dev,https://almap.louvorhup.workers.dev",
+    // SHA-256 da chave do relatório. A chave em si NÃO fica no repositório, que é público.
+    "CHAVE_HASH": "80864ab2d7b551453eebbb28faec198ceb7d51051401d28de035d0522df839cd"
+  },
+  // Prévias dos PRs: sem este bloco o "wrangler preview" do Cloudflare falha. Cada prévia tem um banco separado.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "CONTADOR", "class_name": "Contador" }]
+    },
+    "vars": {
+      "ORIGENS": "https://almap.pages.dev,https://almap.louvorhup.workers.dev",
+      "CHAVE_HASH": "80864ab2d7b551453eebbb28faec198ceb7d51051401d28de035d0522df839cd"
+    }
+  },
   "preview_urls": true,
   "workers_dev": true
 }

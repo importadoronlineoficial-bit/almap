@@ -13,7 +13,7 @@ const LOJA = {
   freteGratis: 199,
   parcelas: 10
 };
-const VERSAO = '0.3.0';
+const VERSAO = '0.4.0';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -314,6 +314,7 @@ function renderAssist(arg) {
     if (!AS.serv) { toast('Escolha o serviço'); $('as-s').focus(); return; }
     const s = SERVICOS.find(x => x.k === AS.serv);
     const msg = `Olá, Almap! Quero um orçamento de ${s.n}.\nAparelho: ${[AS.marca, AS.modelo].filter(Boolean).join(' ') || 'não informado'}\n${AS.desc ? 'Problema: ' + AS.desc : ''}`;
+    contar.whats();
     if (!LOJA.whatsapp) { modal('Pedido anotado', 'O WhatsApp da loja ainda não foi configurado nesta amostra. Quando estiver, esta mensagem abre direto na conversa:\n\n' + msg); return; }
     window.open('https://wa.me/' + LOJA.whatsapp.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   };
@@ -397,7 +398,7 @@ function route() {
   if (v === 'busca') renderBusca();
   if (v === 'favoritos') renderFav();
   if (v === 'carrinho') renderCart();
-  if (v === 'produto') drawProduto(arg);
+  if (v === 'produto') { drawProduto(arg); if (P_(arg)) contar.produto(arg); } else contar.visita();
   if (v === 'assistencia') renderAssist(arg);
   if (v === 'login') renderLogin(arg);
   if (v === 'pedidos') renderPedidos();
@@ -405,6 +406,8 @@ function route() {
   if (v === 'perfil') renderPerfil();
   if (!was || was.id !== v) scrollTo(0, 0);
 }
+/* relatório de visitas (contador.js); sem ele a loja funciona igual */
+const contar = window.ALMAP_CONTAR || { visita() {}, produto() {}, whats() {} };
 const go = (v, arg) => { location.hash = '#/' + v + (arg ? '/' + encodeURIComponent(arg) : ''); };
 function fecharConta() { $('conta').classList.remove('on'); $('conta').firstElementChild.setAttribute('aria-expanded', 'false'); }
 window.addEventListener('hashchange', route);
@@ -429,7 +432,7 @@ document.addEventListener('click', e => {
   if ('menu' in d) { $('menu').classList.add('on'); $('veu').classList.add('on'); document.body.classList.add('lock'); return; }
   if ('fechar' in d) { fecharGavetas(); return; }
   if ('instalar' in d) { if (instEv) { instEv.prompt(); instEv = null; } else modal('Instalar no celular', 'No Android: abra o menu do Chrome (⋮) e toque em "Instalar app". No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".'); return; }
-  if (d.soc) { const u = socUrl(d.soc); if (u) window.open(u, '_blank', 'noopener'); else modal('Em breve', 'O ' + { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp' }[d.soc] + ' da loja ainda não foi configurado nesta amostra.'); return; }
+  if (d.soc) { if (d.soc === 'whatsapp') contar.whats(); const u = socUrl(d.soc); if (u) window.open(u, '_blank', 'noopener'); else modal('Em breve', 'O ' + { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp' }[d.soc] + ' da loja ainda não foi configurado nesta amostra.'); return; }
   if ('share' in d) { const url = location.href; if (navigator.share) navigator.share({ title: document.title, url }).catch(() => {}); else { try { navigator.clipboard.writeText(url).then(() => toast('Link copiado'), () => toast('Não foi possível copiar')); } catch (x) { toast('Não foi possível copiar'); } } return; }
   if (d.cor) { cur.cor = +d.cor; drawProduto(cur.id); return; }
   if (d.mod) { cur.mod = d.mod; drawProduto(cur.id); return; }
