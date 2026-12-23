@@ -507,14 +507,14 @@ body.scrolled #site{box-shadow:0 1px 0 var(--hair)}
 .pags{display:flex;flex-wrap:wrap;gap:12px;color:rgba(255,255,255,.45)}
 
 /* ---------- botão Fale conosco (WhatsApp) ---------- */
-.zap{position:fixed;right:12px;bottom:calc(82px + env(safe-area-inset-bottom)*.6);z-index:45;display:flex;align-items:center;gap:8px;height:46px;padding:0 16px 0 13px;border-radius:var(--r-pill);background:#0B7A43;color:#fff;font-size:14px;font-weight:600;box-shadow:0 10px 26px -8px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18);transition:background .2s}
+.zap{position:fixed;right:12px;bottom:calc(82px + env(safe-area-inset-bottom)*.6);z-index:45;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#0B7A43;color:#fff;box-shadow:0 10px 26px -8px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18);transition:background .2s}
 .zap[hidden]{display:none}
 .zap:hover{background:#0D8F4F}
 .zap svg{width:22px;height:22px}
 /* o carrinho e o formulário da assistência já têm o próprio botão de WhatsApp */
 body:has(#carrinho.on) .zap,body:has(#assistencia.on) .zap{display:none}
-@media(max-width:999px){body:has(#produto.on) .zap{width:46px;padding:0;justify-content:center}body:has(#produto.on) .zap span{display:none}#rodape{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
-@media(min-width:1000px){.zap{right:28px;bottom:28px;height:52px;padding:0 22px 0 18px;font-size:15px}#rodape .rd-bottom{padding-right:180px}}
+@media(max-width:999px){#rodape{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
+@media(min-width:1000px){.zap{right:28px;bottom:28px}#rodape .rd-bottom{padding-right:72px}}
 
 /* ---------- barra de navegação (celular) ---------- */
 #nav{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom)*.6);transform:translateX(-50%);width:calc(100vw - 20px);max-width:460px;height:64px;padding:0 6px;z-index:50;display:flex;justify-content:space-around;align-items:center;
