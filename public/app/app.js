@@ -395,7 +395,7 @@ function renderDept() {
 <span class="lh">Conta</span><button data-go="login" class="plain">Entrar ou criar conta</button><button data-go="pedidos" class="plain">Meus pedidos</button><button data-go="ajuda" class="plain">Ajuda</button>
 <div class="social">${socBtn('instagram', 'Instagram')}${socBtn('facebook', 'Facebook')}${socBtn('whatsapp', 'WhatsApp')}</div></div>`;
   /* botão que acompanha a página; só aparece com o número preenchido */
-  if ($('zap')) { $('zap').innerHTML = SOC.whatsapp + '<span>Fale conosco</span>'; $('zap').hidden = !LOJA.whatsapp; }
+  if ($('zap')) { $('zap').innerHTML = SOC.whatsapp; $('zap').hidden = !LOJA.whatsapp; }
   $('endereco').textContent = LOJA.endereco || '';
   $('social').innerHTML = socBtn('instagram', 'Instagram') + socBtn('facebook', 'Facebook') + socBtn('whatsapp', 'WhatsApp');
 }
