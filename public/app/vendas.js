@@ -3,16 +3,18 @@
    Tudo fica SÓ neste aparelho (localStorage) e nunca entra no dados.js, que é público. */
 window.ALMAP_VENDAS = function (ctx) {
 'use strict';
-const { $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, redesenhar } = ctx;
+const { $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, redesenhar, irAba } = ctx;
 const K = 'almap.vendas';
 const PAGS = ['Pix', 'Dinheiro', 'Cartão de débito', 'Cartão de crédito'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const TIPOS = { p: 'Produto', s: 'Assistência', o: 'Outro' };
 /* situação de cada registro; só "vendeu" entra no caixa */
 const SITS = { v: 'Vendeu', c: 'No carrinho', r: 'Tirou do carrinho', d: 'Desistiu', x: 'Devolveu' };
+/* contas pagas que não são mercadoria (mercadoria é "Entrada de produto") */
+const GASTOS = ['Aluguel', 'Luz', 'Água', 'Internet', 'Funcionário', 'Maquininha', 'Entrega', 'Imposto', 'Outra'];
 const vendeu = v => v.sit === 'v';
 const ponto = k => `<i class="pt pt-${k}"></i>`;
-const ESQ = svg('<path d="m15 6-6 6 6 6"/>', 2), DIR = svg('<path d="m9 6 6 6-6 6"/>', 2), CALC = svg('<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 7.5h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'), BAIXA = svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>');
+const ESQ = svg('<path d="m15 6-6 6 6 6"/>', 2), DIR = svg('<path d="m9 6 6 6-6 6"/>', 2), CALC = svg('<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 7.5h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'), BAIXA = svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'), ENVIA = svg('<path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12v8h14v-8"/>'), FOLHA = svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 12h6M9.5 16h6M9.5 8h2"/>');
 
 /* ---------- números e datas ---------- */
 const cent = v => Math.round(v * 100) / 100;
@@ -43,7 +45,7 @@ function lerItem(i) {
   return { t: i.t, ref: String(i.ref ?? ''), n: String(i.n), q: Math.max(1, Math.round(+i.q) || 1), p: nOuNull(i.p) || 0, c: nOuNull(i.c) };
 }
 function arrumar(x) {
-  const r = { versao: 1, vendas: [], entradas: [], custos: {}, estoque: {} };
+  const r = { versao: 1, vendas: [], entradas: [], despesas: [], custos: {}, estoque: {} };
   if (!x || typeof x !== 'object') return r;
   (Array.isArray(x.vendas) ? x.vendas : []).forEach(v => {
     const itens = (v && Array.isArray(v.itens) ? v.itens : []).map(lerItem).filter(Boolean);
@@ -52,6 +54,9 @@ function arrumar(x) {
   (Array.isArray(x.entradas) ? x.entradas : []).forEach(e => {
     const i = lerItem(e && e.item);
     if (e && e.id && diaOk(e.dia) && i) r.entradas.push({ id: String(e.id), dia: e.dia, hora: horaOk(e.hora) ? e.hora : '00:00', item: i, obs: String(e.obs || '') });
+  });
+  (Array.isArray(x.despesas) ? x.despesas : []).forEach(g => {
+    if (g && g.id && diaOk(g.dia) && nOuNull(g.v)) r.despesas.push({ id: String(g.id), dia: g.dia, hora: horaOk(g.hora) ? g.hora : '00:00', tipo: GASTOS.includes(g.tipo) ? g.tipo : 'Outra', v: cent(g.v), obs: String(g.obs || '') });
   });
   Object.entries(x.custos || {}).forEach(([k, c]) => { if (nOuNull(c) != null) r.custos[k] = c; });
   Object.entries(x.estoque || {}).forEach(([k, n]) => { if (Number.isInteger(n)) r.estoque[k] = n; });
@@ -80,12 +85,13 @@ function mudar(fn) {
 }
 const ordem = (a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora);
 const totItem = i => cent(i.q * i.p);
+const nomeGasto = g => g.tipo === 'Outra' ? g.obs || 'Outra despesa' : g.tipo;
 const total = v => cent(v.itens.reduce((s, i) => s + totItem(i), 0));
 
 /* contas de um mês ('2026-12') */
 function contas(b, mes) {
-  const vendas = b.vendas.filter(v => vendeu(v) && v.dia.startsWith(mes)).sort(ordem), entradas = b.entradas.filter(e => e.dia.startsWith(mes)).sort(ordem);
-  const r = { vendas, entradas, vendido: 0, lucro: 0, comCusto: 0, semCusto: 0, valorSemCusto: 0, compras: 0, comprasSemCusto: 0, itens: [] };
+  const vendas = b.vendas.filter(v => vendeu(v) && v.dia.startsWith(mes)).sort(ordem), entradas = b.entradas.filter(e => e.dia.startsWith(mes)).sort(ordem), despesas = b.despesas.filter(g => g.dia.startsWith(mes)).sort(ordem);
+  const r = { vendas, entradas, despesas, pags: [], gastos: despesas.reduce((s, g) => s + g.v, 0), vendido: 0, lucro: 0, comCusto: 0, semCusto: 0, valorSemCusto: 0, compras: 0, comprasSemCusto: 0, itens: [] };
   const m = new Map(), pega = i => { const k = chave(i); if (!m.has(k)) m.set(k, { t: i.t, n: i.n, entrou: 0, saiu: 0, vendido: 0, lucro: 0, comCusto: 0, semCusto: 0 }); const o = m.get(k); o.n = i.n; return o; };
   entradas.forEach(({ item: i }) => { pega(i).entrou += i.q; if (i.c == null) r.comprasSemCusto++; else r.compras += i.q * i.c; });
   vendas.forEach(v => v.itens.forEach(i => {
@@ -95,7 +101,13 @@ function contas(b, mes) {
   }));
   r.itens = [...m.values()].sort((a, b) => b.saiu - a.saiu || b.vendido - a.vendido || b.entrou - a.entrou);
   r.top = r.itens.find(i => i.t !== 's' && i.saiu) || null;
-  ['vendido', 'lucro', 'valorSemCusto', 'compras'].forEach(k => { r[k] = cent(r[k]); });
+  const pg = new Map(); vendas.forEach(v => { const k = v.pag || 'Não informado', o = pg.get(k) || { n: k, q: 0, v: 0 }; o.q++; o.v = cent(o.v + total(v)); pg.set(k, o); });
+  r.pags = [...pg.values()].sort((a, b) => b.v - a.v);
+  ['vendido', 'lucro', 'valorSemCusto', 'compras', 'gastos'].forEach(k => { r[k] = cent(r[k]); });
+  /* dinheiro: o que entrou menos o que saiu. Resultado: lucro das vendas menos despesas (mercadoria parada não é prejuízo) */
+  r.saidas = cent(r.compras + r.gastos); r.saldo = cent(r.vendido - r.saidas);
+  r.custoVendido = cent(r.vendido - r.valorSemCusto - r.lucro); r.resultado = cent(r.lucro - r.gastos);
+  r.semLucro = !r.comCusto && r.semCusto > 0; r.vazio = !(vendas.length + entradas.length + despesas.length);
   r.itens.forEach(i => { i.vendido = cent(i.vendido); i.lucro = cent(i.lucro); });
   return r;
 }
@@ -139,34 +151,93 @@ ${dia <= hj ? `<button class="btn ghost sm" data-v="venda:${dia}">${I.plus}Regis
 const linhaVenda = v => `<li class="${vendeu(v) ? '' : 'nao'}"><button data-v="editar:${esc(v.id)}"><time>${v.hora}</time><span><b>${v.itens.map(i => (i.q > 1 ? i.q + 'x ' : '') + esc(i.n)).join('<br>')}</b><small><span class="v-sit">${ponto(v.sit)}${SITS[v.sit]}</span>${[v.pag, v.cliente, v.obs].filter(Boolean).map(x => ' · ' + esc(x)).join('')}</small></span><strong>${brl(total(v))}</strong></button></li>`;
 const secaoAgenda = () => `<section class="a-sec" id="v-agenda">${htmlAgenda()}</section>`;
 
+const linhaGasto = g => `<li class="ent"><button data-v="editar-despesa:${esc(g.id)}"><time><em>${g.dia.slice(8)}/${g.dia.slice(5, 7)}</em>${g.hora}</time><span><b>${esc(nomeGasto(g))}</b><small>Despesa${g.obs && g.tipo !== 'Outra' ? ' · ' + esc(g.obs) : ''}</small></span><strong>- ${brl(g.v)}</strong></button></li>`;
+const avisoCusto = c => c.semCusto ? `<ul class="a-avisos v-aviso"><li><i>${I.warn}</i><span>Falta dizer quanto custou ${plural(c.semCusto, 'item vendido', 'itens vendidos')} (${brl(c.valorSemCusto)} em vendas). Sem isso, o lucro não fica completo.</span><button class="btn ghost sm" data-v="custos">Informar</button></li></ul>` : '';
+
 /* ---------- caixa ---------- */
 function telaCaixa() {
   const b = ler(), c = contas(b, mes), max = c.itens.length ? Math.max(1, c.itens[0].saiu) : 1;
-  const lucroTit = !c.comCusto && c.semCusto ? 'Não informado' : brl(c.lucro);
-  const lucroSub = !c.comCusto && c.semCusto ? 'falta o custo dos produtos' : c.semCusto ? 'de lucro até agora, faltam custos' : 'de lucro nas vendas';
-  const mov = [...c.vendas.map(v => ({ dia: v.dia, hora: v.hora, v })), ...c.entradas.map(e => ({ dia: e.dia, hora: e.hora, e }))].sort((a, z) => ordem(z, a));
-  $('amain').innerHTML = head('Caixa', 'Quanto a loja vendeu, quanto lucrou e o que mais saiu em cada mês.', `<button class="btn ghost sm" data-v="calculadora">${CALC}Calculadora de preço</button><button class="btn ghost sm" data-v="entrada">${I.plus}Entrada de produto</button><button class="btn acc sm" data-v="venda">${I.plus}Registrar venda</button>`) + barraMes() + `
+  const lucroTit = c.semLucro ? 'Não informado' : brl(c.lucro);
+  const lucroSub = c.semLucro ? 'falta o custo dos produtos' : c.semCusto ? 'de lucro até agora, faltam custos' : 'de lucro nas vendas';
+  const mov = [...c.vendas.map(v => ({ dia: v.dia, hora: v.hora, v })), ...c.entradas.map(e => ({ dia: e.dia, hora: e.hora, e })), ...c.despesas.map(g => ({ dia: g.dia, hora: g.hora, g }))].sort((a, z) => ordem(z, a));
+  $('amain').innerHTML = head('Caixa', 'Quanto a loja vendeu, quanto lucrou e o que mais saiu em cada mês.', `<button class="btn ghost sm" data-v="calculadora">${CALC}Calculadora de preço</button><button class="btn ghost sm" data-v="entrada">${I.plus}Entrada de produto</button><button class="btn ghost sm" data-v="despesa">${I.plus}Despesa</button><button class="btn acc sm" data-v="venda">${I.plus}Registrar venda</button>`) + barraMes() + `
 <div class="a-tiles v-tiles"><div class="a-tile"><b>${brl(c.vendido)}</b><span>${c.vendas.length ? 'em ' + plural(c.vendas.length, 'venda', 'vendas') : 'nenhuma venda no mês'}</span></div>
 <div class="a-tile"><b>${lucroTit}</b><span>${lucroSub}</span></div>
-<div class="a-tile"><b>${brl(c.compras)}</b><span>gastos comprando produtos${c.comprasSemCusto ? ' (há entrada sem custo)' : ''}</span></div>
+<div class="a-tile"><b>${brl(c.saidas)}</b><span>saíram: ${brl(c.compras)} em produtos${c.comprasSemCusto ? ' (há entrada sem custo)' : ''} e ${brl(c.gastos)} em despesas</span></div>
 <div class="a-tile"><b class="v-nome">${c.top ? esc(c.top.n) : 'Nenhum ainda'}</b><span>${c.top ? `foi o que mais saiu: ${plural(c.top.saiu, 'unidade', 'unidades')}` : 'produto que mais saiu'}</span></div></div>
-${c.semCusto ? `<ul class="a-avisos v-aviso"><li><i>${I.warn}</i><span>Falta dizer quanto custou ${plural(c.semCusto, 'item vendido', 'itens vendidos')} (${brl(c.valorSemCusto)} em vendas). Sem isso, o lucro não fica completo.</span><button class="btn ghost sm" data-v="custos">Informar</button></li></ul>` : ''}
-<p class="a-nota v-perto">O lucro é o preço de venda menos o custo do produto. Aluguel, luz e outras contas não entram.</p>
+${cartaoFechamento(mes)}
+${avisoCusto(c)}
+<p class="a-nota v-perto">Aqui o lucro é o preço de venda menos o custo do produto. O fechamento do mês desconta também as despesas, como aluguel e luz.</p>
 <section class="a-sec"><h2>Entrada e saída de produtos</h2>${c.itens.length ? `<div class="v-tab"><table><thead><tr><th>Item</th><th>Entrou</th><th>Saiu</th><th>Vendeu</th><th>Lucro</th></tr></thead><tbody>${c.itens.map(i => `<tr><th scope="row">${esc(i.n)}${i.t === 's' ? '<small>Assistência</small>' : ''}<i style="width:${Math.round(i.saiu / max * 100)}%"></i></th><td data-l="Entrou">${i.t === 's' ? '–' : i.entrou}</td><td data-l="Saiu">${i.saiu}</td><td data-l="Vendeu">${brl(i.vendido)}</td><td data-l="Lucro">${!i.saiu ? '–' : !i.comCusto ? '<small>sem custo</small>' : brl(i.lucro) + (i.semCusto ? '<small>parcial</small>' : '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="v-nada">Nada entrou nem saiu neste mês.</p>'}</section>
-<section class="a-sec"><h2>Movimento do mês</h2>${mov.length ? `<ul class="v-lista v-mov">${mov.map(({ v, e }) => v
+<section class="a-sec"><h2>Movimento do mês</h2>${mov.length ? `<ul class="v-lista v-mov">${mov.map(({ v, e, g }) => g ? linhaGasto(g) : v
     ? linhaVenda(v).replace('<time>', `<time><em>${v.dia.slice(8)}/${v.dia.slice(5, 7)}</em>`)
     : `<li class="ent"><button data-v="editar-entrada:${esc(e.id)}"><time><em>${e.dia.slice(8)}/${e.dia.slice(5, 7)}</em>${e.hora}</time><span><b>${e.item.q}x ${esc(e.item.n)}</b><small>Entrada de produto${e.obs ? ' · ' + esc(e.obs) : ''}</small></span><strong>${e.item.c == null ? 'sem custo' : '- ' + brl(e.item.q * e.item.c)}</strong></button></li>`).join('')}</ul>` : '<p class="v-nada">Nenhum registro neste mês.</p>'}</section>
-<section class="a-sec"><h2>Planilha</h2><p class="a-nota">Abre no Excel e no Google Planilhas, com vendas, não vendidos, entradas e resumo.</p><div class="a-atalhos"><button class="btn ghost sm" data-v="planilha:mes" ${mov.length || b.vendas.some(v => v.dia.startsWith(mes)) ? '' : 'disabled'}>${BAIXA}Baixar ${nomeMes(mes).toLowerCase()}</button><button class="btn ghost sm" data-v="planilha:tudo" ${b.vendas.length + b.entradas.length ? '' : 'disabled'}>${BAIXA}Baixar tudo</button></div></section>
+<section class="a-sec"><h2>Planilha</h2><p class="a-nota">Abre no Excel e no Google Planilhas, com vendas, não vendidos, entradas, despesas e resumo.</p><div class="a-atalhos"><button class="btn ghost sm" data-v="planilha:mes" ${mov.length || b.vendas.some(v => v.dia.startsWith(mes)) ? '' : 'disabled'}>${BAIXA}Baixar ${nomeMes(mes).toLowerCase()}</button><button class="btn ghost sm" data-v="planilha:tudo" ${b.vendas.length + b.entradas.length + b.despesas.length ? '' : 'disabled'}>${BAIXA}Baixar tudo</button></div></section>
 <section class="a-sec"><h2>Cópia de segurança</h2><p class="a-nota">As vendas ficam guardadas só neste aparelho. Baixe uma cópia de vez em quando. Para usar em outro aparelho, abra a cópia por lá.</p><div class="a-atalhos"><button class="btn ghost sm" data-v="copia">Baixar cópia</button><label class="btn ghost sm">Abrir cópia<input type="file" accept=".json,application/json" id="v-restaurar" hidden></label></div></section>`;
   $('v-restaurar').onchange = e => {
     const f = e.target.files[0]; if (!f) return; e.target.value = '';
     f.text().then(t => {
       const bruto = JSON.parse(t); if (!bruto || !Array.isArray(bruto.vendas)) throw 0; const x = arrumar(bruto);
-      modal('Abrir cópia?', `A cópia tem ${plural(x.vendas.length, 'registro', 'registros')} e ${plural(x.entradas.length, 'entrada', 'entradas')}. O que ainda não está neste aparelho será somado. Nada será apagado.`, () => {
-        if (mudar(b => { ['vendas', 'entradas'].forEach(k => { const tem = new Set(b[k].map(r => r.id)); x[k].forEach(r => { if (!tem.has(r.id)) { tem.add(r.id); b[k].push(r); } }); }); b.custos = { ...x.custos, ...b.custos }; b.estoque = { ...x.estoque, ...b.estoque }; })) { toast('Cópia aberta'); redesenhar(); }
+      modal('Abrir cópia?', `A cópia tem ${plural(x.vendas.length, 'registro', 'registros')}, ${plural(x.entradas.length, 'entrada', 'entradas')} e ${plural(x.despesas.length, 'despesa', 'despesas')}. O que ainda não está neste aparelho será somado. Nada será apagado.`, () => {
+        if (mudar(b => { ['vendas', 'entradas', 'despesas'].forEach(k => { const tem = new Set(b[k].map(r => r.id)); x[k].forEach(r => { if (!tem.has(r.id)) { tem.add(r.id); b[k].push(r); } }); }); b.custos = { ...x.custos, ...b.custos }; b.estoque = { ...x.estoque, ...b.estoque }; })) { toast('Cópia aberta'); redesenhar(); }
       }, 'Abrir cópia');
     }).catch(() => toast('Este arquivo não é uma cópia do caixa'));
   };
+}
+
+/* ---------- fechamento do mês ---------- */
+const cartaoFechamento = m => `<button class="v-fechar" data-v="fechar:${m}"><i>${FOLHA}</i><span><b>Fechamento de ${nomeMes(m).toLowerCase()}</b><small>Entradas, saídas, despesas e o lucro do mês em um relatório só</small></span>${DIR}</button>`;
+/* na primeira semana, o que interessa é fechar o mês que acabou */
+function secaoFechamento() {
+  const h = hoje(), ant = maisDias(h.slice(0, 7) + '-01', -1).slice(0, 7);
+  return `<section class="a-sec">${cartaoFechamento(+h.slice(8) <= 7 && !contas(ler(), ant).vazio ? ant : h.slice(0, 7))}</section>`;
+}
+const andamento = m => m >= hoje().slice(0, 7);
+const tituloLucro = c => (c.resultado < 0 && !c.semLucro ? 'Prejuízo do mês' : 'Lucro do mês') + (c.semCusto && !c.semLucro ? ' (faltam custos)' : '');
+/* as linhas da conta do lucro; somadas, dão o resultado */
+const contaLucro = c => [['Vendas', c.vendido], ...(c.semCusto ? [['Vendas sem custo informado', -c.valorSemCusto]] : []), ['Custo dos produtos vendidos', -c.custoVendido], ['Despesas', -c.gastos]];
+const contaDinheiro = c => [['Entrou com vendas', c.vendido], ['Saiu comprando produtos', -c.compras], ['Saiu com despesas', -c.gastos]];
+const sinal = v => v < 0 ? '- ' + brl(-v) : brl(v);
+function telaFechamento() {
+  const c = contas(ler(), mes), antes = maisDias(mes + '-01', -1).slice(0, 7), a = contas(ler(), antes);
+  const conta = l => `<dl>${l.map(([n, v]) => `<div><dt>${n}</dt><dd>${sinal(v)}</dd></div>`).join('')}</dl>`;
+  const podeEnviar = (() => { try { return navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch (e) { return false; } })();
+  $('amain').innerHTML = `<button class="v-volta" data-tab="caixa">${ESQ}Voltar para o caixa</button>` + head('Fechamento do mês', andamento(mes) ? 'Este mês ainda não acabou. Os números vão até agora.' : 'Mês encerrado. Confira os números e baixe o relatório.', `<button class="btn ghost sm" data-v="despesa">${I.plus}Despesa</button>${podeEnviar ? `<button class="btn ghost sm" data-v="relatorio:enviar" ${c.vazio ? 'disabled' : ''}>${ENVIA}Enviar</button>` : ''}<button class="btn acc sm" data-v="relatorio:baixar" ${c.vazio ? 'disabled' : ''}>${BAIXA}Baixar relatório</button>`) + barraMes() + (c.vazio ? '<p class="a-vazio">Nada foi registrado neste mês.</p>' : `
+<div class="v-fecha"><div class="v-conta"><small>${tituloLucro(c)}</small><strong class="${c.resultado < 0 && !c.semLucro ? 'neg' : ''}">${c.semLucro ? 'Não informado' : sinal(c.resultado)}</strong>${conta(contaLucro(c))}<p>Resultado das vendas, já descontados os custos e as despesas.</p></div>
+<div class="v-conta liso"><small>${c.saldo < 0 ? 'Faltou no caixa' : 'Sobrou no caixa'}</small><strong class="${c.saldo < 0 ? 'neg' : ''}">${sinal(c.saldo)}</strong>${conta(contaDinheiro(c))}<p>Dinheiro que entrou menos o que saiu.${c.comprasSemCusto ? ' Há entrada de produto sem custo, que ficou fora desta conta.' : ''}</p></div></div>
+${avisoCusto(c)}
+${a.vazio || a.semLucro ? '' : `<p class="a-nota v-perto">Em ${nomeMes(antes).toLowerCase()}, a loja vendeu ${brl(a.vendido)} e o ${a.resultado < 0 ? 'prejuízo' : 'lucro'} foi de ${brl(Math.abs(a.resultado))}${a.semCusto ? ', sem contar itens que ficaram sem custo' : ''}.</p>`}
+<div class="v-fecha"><section class="a-sec"><h2>Entradas</h2>${c.pags.length ? `<ul class="v-soma">${c.pags.map(p => `<li><span>${esc(p.n)}<small>${plural(p.q, 'venda', 'vendas')}</small></span><b>${brl(p.v)}</b></li>`).join('')}<li class="tot"><span>Total que entrou</span><b>${brl(c.vendido)}</b></li></ul>` : '<p class="v-nada">Nenhuma venda neste mês.</p>'}</section>
+<section class="a-sec"><h2>Saídas</h2><ul class="v-soma"><li><span>Compra de produtos<small>${plural(c.entradas.length, 'entrada', 'entradas')}</small></span><b>${brl(c.compras)}</b></li>${c.despesas.map(g => `<li><button data-v="editar-despesa:${esc(g.id)}"><span>${esc(nomeGasto(g))}<small>${dataBR(g.dia).slice(0, 5)}${g.obs && g.tipo !== 'Outra' ? ' · ' + esc(g.obs) : ''}</small></span><b>${brl(g.v)}</b></button></li>`).join('')}<li class="tot"><span>Total que saiu</span><b>${brl(c.saidas)}</b></li></ul>${c.despesas.length ? '' : `<p class="v-nada">Nenhuma despesa lançada. Lance aluguel, luz e outras contas para o lucro ficar certo.</p>`}</section></div>
+${c.itens.some(i => i.saiu) ? `<section class="a-sec"><h2>O que mais vendeu</h2><ul class="v-soma">${c.itens.filter(i => i.saiu).slice(0, 5).map(i => `<li><span>${esc(i.n)}<small>${plural(i.saiu, 'unidade', 'unidades')}</small></span><b>${brl(i.vendido)}</b></li>`).join('')}</ul></section>` : ''}
+<p class="a-nota">O relatório em PDF traz tudo isto e mais a lista de entradas e saídas, dia a dia. Pode imprimir ou mandar para o contador.</p>`);
+}
+async function relatorio(enviar) {
+  const c = contas(ler(), mes), nome = `fechamento-almap-${mes}.pdf`;
+  const mov = [
+    ...c.vendas.map(v => ({ dia: v.dia, hora: v.hora, n: v.itens.map(i => (i.q > 1 ? i.q + 'x ' : '') + i.n).join(', ') + (v.pag ? ' (' + v.pag + ')' : ''), entrou: brl(total(v)) })),
+    ...c.entradas.map(({ dia, hora, item: i }) => ({ dia, hora, n: `Compra: ${i.q}x ${i.n}`, saiu: i.c == null ? 'sem custo' : brl(i.q * i.c) })),
+    ...c.despesas.map(g => ({ dia: g.dia, hora: g.hora, n: 'Despesa: ' + nomeGasto(g) + (g.obs && g.tipo !== 'Outra' ? ', ' + g.obs : ''), saiu: brl(g.v) }))
+  ].sort(ordem);
+  const linhas = l => l.map(([n, v]) => [n, sinal(v)]);
+  const bytes = await window.ALMAP_PDF({
+    titulo: 'Fechamento do mês', mes: nomeMes(mes), loja: ctx.dados().loja.nome,
+    nota: `${andamento(mes) ? 'Mês em andamento, números parciais. ' : ''}Gerado em ${dataBR(hoje())} às ${agora()}.`,
+    quadros: [
+      { t: tituloLucro(c), v: c.semLucro ? 'Não informado' : sinal(c.resultado), neg: !c.semLucro && c.resultado < 0, l: linhas(contaLucro(c)) },
+      { t: c.saldo < 0 ? 'Faltou no caixa' : 'Sobrou no caixa', v: sinal(c.saldo), neg: c.saldo < 0, l: linhas(contaDinheiro(c)) }],
+    avisos: [c.semCusto && `Falta o custo de ${plural(c.semCusto, 'item vendido', 'itens vendidos')} (${brl(c.valorSemCusto)} em vendas). O lucro ainda não está completo.`, c.comprasSemCusto && 'Há entrada de produto sem custo informado, que ficou fora das saídas.'].filter(Boolean),
+    tabelas: [
+      { t: 'Entradas por forma de pagamento', cols: [['Forma', 0], ['Vendas', 90], ['Total', 110]], l: c.pags.map(p => [p.n, String(p.q), brl(p.v)]), tot: ['Total que entrou', String(c.vendas.length), brl(c.vendido)] },
+      { t: 'Saídas', cols: [['O que foi pago', 0], ['Total', 110]], l: [['Compra de produtos', brl(c.compras)], ...c.despesas.map(g => [`${nomeGasto(g)}${g.obs && g.tipo !== 'Outra' ? ', ' + g.obs : ''} (${dataBR(g.dia).slice(0, 5)})`, brl(g.v)])], tot: ['Total que saiu', brl(c.saidas)] },
+      { t: 'Produtos e serviços', cols: [['Item', 0], ['Entrou', 55], ['Saiu', 50], ['Vendeu', 90], ['Lucro', 90]], l: c.itens.map(i => [i.n, i.t === 's' ? '-' : String(i.entrou), String(i.saiu), brl(i.vendido), !i.saiu ? '-' : !i.comCusto ? 'sem custo' : sinal(i.lucro) + (i.semCusto ? ' *' : '')]), pe: c.itens.some(i => i.comCusto && i.semCusto) ? '* Lucro parcial: parte das unidades está sem custo.' : '' },
+      { t: 'Entradas e saídas, dia a dia', cols: [['Dia', -50], ['O que foi', 0], ['Entrou', 90], ['Saiu', 90]], l: mov.map(m => [dataBR(m.dia).slice(0, 5), m.n, m.entrou || '', m.saiu || '']), tot: ['', 'Total', brl(c.vendido), brl(c.saidas)] }]
+  });
+  if (enviar) {
+    try { await navigator.share({ files: [new File([bytes], nome, { type: 'application/pdf' })], title: 'Fechamento de ' + nomeMes(mes).toLowerCase() }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  baixar(nome, bytes, 'application/pdf'); toast('Relatório baixado');
 }
 
 /* ---------- formulários ---------- */
@@ -266,6 +337,26 @@ function desenharEntrada() {
   };
 }
 
+function abrirDespesa(id) {
+  const g = id && ler().despesas.find(x => x.id === id); if (id && !g) return;
+  const h = hoje(); F = g || { id: novoId(), dia: h.startsWith(mes) || mes > h ? h : maisDias(maisDias(mes + '-28', 4).slice(0, 7) + '-01', -1), hora: agora(), tipo: '', v: null, obs: '', novo: true };
+  $('editor').innerHTML = edHead(F.novo ? 'Lançar despesa' : 'Editar despesa') + `<form class="f a-form" id="v-form" novalidate><p class="hint">Contas da loja, como aluguel e luz. Produto comprado para vender vai em "Entrada de produto".</p>
+<label for="v-valor">Quanto pagou (R$)</label><input id="v-valor" inputmode="decimal" value="${campo(F.v)}" placeholder="150,00">
+<label>Que conta é</label><div class="chips">${GASTOS.map(t => `<button type="button" class="${F.tipo === t ? 'on' : ''}" aria-pressed="${F.tipo === t}" data-v="tipo:${t}">${t}</button>`).join('')}</div>
+<label for="v-obs">Descrição</label><input id="v-obs" maxlength="80" value="${esc(F.obs)}" placeholder="Opcional" autocomplete="off">${quando(F)}
+<div class="a-ft">${F.novo ? '' : '<button type="button" class="btn ghost" data-v="excluir">Excluir</button>'}<button class="btn acc" type="submit">Salvar despesa</button></div></form>`;
+  $('v-form').onsubmit = e => {
+    e.preventDefault(); lerQuando(); F.v = valor($('v-valor').value);
+    if (!F.v) { falta('Confira o valor', 'v-valor'); return; }
+    if (!F.tipo) { toast('Escolha que conta é'); return; }
+    if (F.tipo === 'Outra' && !F.obs) { falta('Escreva o que foi pago', 'v-obs'); return; }
+    if (!quandoOk()) return;
+    const { novo, ...r } = F;
+    if (mudar(b => { const k = b.despesas.findIndex(x => x.id === r.id); if (k >= 0) b.despesas[k] = r; else b.despesas.push(r); })) pronto(r, 'Despesa salva');
+  };
+  abrirEditor();
+}
+
 /* custos que faltam nas vendas do mês */
 function abrirCustos() {
   const b = ler(), m = new Map(), doMes = mes;
@@ -335,9 +426,11 @@ function planilha(tudo) {
   b.vendas.filter(v => !vendeu(v) && v.dia.startsWith(tudo ? '' : mes)).sort(ordem).forEach(v => v.itens.forEach(i => nao.push([data(v.dia), hora(v.hora), SITS[v.sit], i.n, { v: i.q }, din(i.p), din(totItem(i)), v.cliente, v.obs])));
   const ent = [['Data', 'Horário', 'Produto', 'Quantidade', 'Custo de cada', 'Total', 'Observação'].map(T)];
   c.entradas.forEach(({ dia, hora: h, item: i, obs }) => ent.push([data(dia), hora(h), i.n, { v: i.q }, din(i.c), din(i.c == null ? null : i.q * i.c), obs]));
-  const res = [[T('Período'), tudo ? 'Tudo' : nomeMes(mes)], [T('Vendido'), din(c.vendido)], [T(c.semCusto ? 'Lucro (só itens com custo informado)' : 'Lucro nas vendas'), din(!c.comCusto && c.semCusto ? null : c.lucro)], [T('Itens vendidos sem custo'), { v: c.semCusto }], [T('Gasto comprando produtos'), din(c.compras)], [], ['Item', 'Entrou', 'Saiu', 'Vendido', 'Lucro'].map(T)];
+  const desp = [['Data', 'Horário', 'Despesa', 'Valor', 'Descrição'].map(T)];
+  c.despesas.forEach(g => desp.push([data(g.dia), hora(g.hora), g.tipo, din(g.v), g.obs]));
+  const res = [[T('Período'), tudo ? 'Tudo' : nomeMes(mes)], [T('Vendido'), din(c.vendido)], [T(c.semCusto ? 'Lucro (só itens com custo informado)' : 'Lucro nas vendas'), din(c.semLucro ? null : c.lucro)], [T('Itens vendidos sem custo'), { v: c.semCusto }], [T('Gasto comprando produtos'), din(c.compras)], [T('Despesas'), din(c.gastos)], [T('Lucro depois das despesas'), din(c.semLucro ? null : c.resultado)], [T('Sobrou no caixa'), din(c.saldo)], [], ['Item', 'Entrou', 'Saiu', 'Vendido', 'Lucro'].map(T)];
   c.itens.forEach(i => res.push([i.n, { v: i.entrou }, { v: i.saiu }, din(i.vendido), !i.saiu ? '' : din(i.comCusto ? i.lucro : null)]));
-  baixar(`almap-vendas-${tudo ? 'tudo' : mes}.xlsx`, xlsx([['Vendas', vendas, [12, 10, 32, 13, 12, 14, 14, 14, 14, 18, 20, 30]], ['Não vendidos', nao, [12, 10, 18, 32, 12, 14, 14, 20, 30]], ['Entradas', ent, [12, 10, 32, 12, 14, 14, 30]], ['Resumo', res, [38, 16, 10, 14, 14]]]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  baixar(`almap-vendas-${tudo ? 'tudo' : mes}.xlsx`, xlsx([['Vendas', vendas, [12, 10, 32, 13, 12, 14, 14, 14, 14, 18, 20, 30]], ['Não vendidos', nao, [12, 10, 18, 32, 12, 14, 14, 20, 30]], ['Entradas', ent, [12, 10, 32, 12, 14, 14, 30]], ['Despesas', desp, [12, 10, 18, 14, 40]], ['Resumo', res, [38, 16, 10, 14, 14]]]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   toast('Planilha baixada');
 }
 function xlsx(abas) {
@@ -372,7 +465,7 @@ function zip(arq) {
 
 /* ---------- cliques ---------- */
 function marcar(t, perto = t) { perto.parentElement.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); }
-function atualizarMes() { if ($('v-agenda')) $('v-agenda').innerHTML = htmlAgenda(); else telaCaixa(); }
+function atualizarMes() { if ($('v-agenda')) $('v-agenda').innerHTML = htmlAgenda(); else redesenhar(); }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-v]'); if (!t || t.disabled) return;
   const [a, ...resto] = t.dataset.v.split(':'), x = resto.join(':');
@@ -387,6 +480,11 @@ document.addEventListener('click', e => {
   else if (a === 'editar') abrirVenda(x);
   else if (a === 'entrada') abrirEntrada();
   else if (a === 'editar-entrada') abrirEntrada(x);
+  else if (a === 'despesa') abrirDespesa();
+  else if (a === 'editar-despesa') abrirDespesa(x);
+  else if (a === 'tipo') { F.tipo = x; marcar(t); }
+  else if (a === 'fechar') { mes = x; irAba('fechamento'); }
+  else if (a === 'relatorio') { t.disabled = true; relatorio(x === 'enviar').catch(() => toast('Não deu para gerar o relatório. Tente de novo')).finally(() => { t.disabled = false; }); }
   else if (a === 'vendi') venderJa(x);
   else if (a === 'custos') abrirCustos();
   else if (a === 'calculadora') abrirCalculadora();
@@ -394,7 +492,7 @@ document.addEventListener('click', e => {
   else if (a === 'mais') { lerVenda(); F.itens.push(itemVazio()); redesenharForm(desenharVenda); $('v-i' + (F.itens.length - 1)).focus(); }
   else if (a === 'tirar') { lerVenda(); F.itens.splice(+x, 1); redesenharForm(desenharVenda); }
   else if (a === 'pag') { F.pag = F.pag === x ? '' : x; marcar(F.pag ? t : null, t); }
-  else if (a === 'excluir') { const r = F, k = r.itens ? 'vendas' : 'entradas'; modal(r.itens ? 'Excluir registro?' : 'Excluir entrada?', `O registro de ${dataBR(r.dia)} às ${r.hora} sai da agenda e do caixa.`, () => { if (mudar(b => { b[k] = b[k].filter(v => v.id !== r.id); })) { fecharEditor(); toast('Registro excluído'); redesenhar(); } }, 'Excluir'); }
+  else if (a === 'excluir') { const r = F, k = r.itens ? 'vendas' : r.item ? 'entradas' : 'despesas'; modal(r.itens ? 'Excluir registro?' : r.item ? 'Excluir entrada?' : 'Excluir despesa?', `O registro de ${dataBR(r.dia)} às ${r.hora} sai da agenda e do caixa.`, () => { if (mudar(b => { b[k] = b[k].filter(v => v.id !== r.id); })) { fecharEditor(); toast('Registro excluído'); redesenhar(); } }, 'Excluir'); }
   else if (a === 'planilha') planilha(x === 'tudo');
   else if (a === 'copia') { baixar(`almap-caixa-${hoje()}.json`, JSON.stringify(ler(), null, 1), 'application/json'); toast('Cópia baixada'); }
 });
@@ -423,5 +521,5 @@ function maiorProduto() {
   return ids.reduce((m, n) => Math.max(m, n || 0), 0);
 }
 const botaoCalculadora = () => `<button class="btn ghost" data-v="calculadora">${CALC}Calculadora de preço</button>`;
-return { secaoAgenda, botaoCalculadora, telaCaixa, maiorProduto, estoqueDe, seloEstoque, guardarEstoque, custoDe, guardarCusto, valor };
+return { secaoAgenda, secaoFechamento, botaoCalculadora, telaCaixa, telaFechamento, maiorProduto, estoqueDe, seloEstoque, guardarEstoque, custoDe, guardarCusto, valor };
 };
