@@ -140,7 +140,7 @@ function abrirPainel() { $('entrar').hidden = true; $('painel').hidden = false; 
 function irAba(t) {
   if (!TELAS[t]) t = 'resumo'; aba = t;
   if (location.hash !== '#/' + t) history.replaceState(null, '', '#/' + t);
-  document.querySelectorAll('#anav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('#anav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (t === 'fechamento' ? 'caixa' : t)));
   TELAS[t](); scrollTo(0, 0);
 }
 const head = (t, d, acoes = '') => `<header class="a-head"><div><h1>${t}</h1>${d ? `<p>${d}</p>` : ''}</div>${acoes ? `<div class="a-acts">${acoes}</div>` : ''}</header>`;
@@ -161,6 +161,7 @@ function telaResumo() {
 <div class="a-tiles">${tile(at.length, at.length === 1 ? 'produto à venda' : 'produtos à venda', 'produtos')}${tile(of.length, of.length === 1 ? 'produto em oferta' : 'produtos em oferta', 'produtos')}
 ${tile(D.servicos.filter(s => s.ativo !== false).length, 'serviços de assistência', 'servicos')}${tile(D.slides.length, D.slides.length === 1 ? 'banner na capa' : 'banners na capa', 'banners')}</div>
 ${V.secaoAgenda()}
+${V.secaoFechamento()}
 <section class="a-sec"><h2>Pendências</h2>${avisos.length ? `<ul class="a-avisos">${avisos.map(([t, a]) => `<li><i>${I.warn}</i><span>${esc(t)}</span><button class="btn ghost sm" data-tab="${a}">Resolver</button></li>`).join('')}</ul>` : `<p class="a-ok">${I.ok} Tudo certo. A loja está publicada e completa.</p>`}</section>
 <section class="a-sec"><h2>Atalhos</h2><div class="a-atalhos"><button class="btn acc" data-novo-prod>${I.plus}Novo produto</button>${V.botaoCalculadora()}<button class="btn ghost" data-tab="banners">Trocar banners</button><button class="btn ghost" data-previa>${I.eye}Ver prévia na loja</button></div></section>
 <p class="a-nota">Última alteração: ${D.atualizado ? new Date(D.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nenhuma ainda'}${publicado && publicado.atualizado ? ' · publicado em ' + new Date(publicado.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</p>`;
@@ -428,9 +429,9 @@ function mudarPreco(id, preco) {
   p.p = antes.p; if (antes.o != null) p.o = antes.o; return false;
 }
 /* agenda de vendas, caixa e calculadora: ver vendas.js (os dados ficam fora do dados.js) */
-const V = window.ALMAP_VENDAS({ $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, dados: () => D, mudarPreco, redesenhar: () => TELAS[aba]() });
+const V = window.ALMAP_VENDAS({ $, esc, brl, svg, I, head, toast, modal, abrirEditor, fecharEditor, edHead, baixar, dados: () => D, mudarPreco, irAba, redesenhar: () => TELAS[aba]() });
 
-const TELAS = { resumo: telaResumo, caixa: V.telaCaixa, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
+const TELAS = { resumo: telaResumo, caixa: V.telaCaixa, fechamento: V.telaFechamento, produtos: telaProdutos, servicos: telaServicos, banners: telaBanners, loja: telaLoja, publicar: telaPublicar };
 
 /* ---------- cliques ---------- */
 document.addEventListener('click', e => {

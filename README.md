@@ -5,6 +5,7 @@ Loja da Almap (eletrônicos, acessórios para celular e assistência técnica). 
 - `public/` é o site: `index.html` (loja), `admin.html` (painel do lojista), `dados.js` (dados publicados pelo painel), `app/`.
 - `banners/` tem as artes do carrossel: `Nw.jpg` (computador, 1920x840) e `Nm.jpg` (celular, 900x1320). Na arte larga, deixe os textos vazios.
 - `app/vendas.js` é a agenda de vendas, o caixa e a calculadora de preço do painel. Vendas, clientes e custos ficam só no aparelho (localStorage `almap.vendas`) e não podem ir para `dados.js` nem para este repositório, que são públicos.
+- `app/fechamento.js` monta o PDF do fechamento do mês (sem biblioteca), com os números calculados em `app/vendas.js`. Lucro do mês = lucro das vendas menos despesas; sobra do caixa = vendas menos compras de produtos e despesas.
 - Publicação: Cloudflare Worker `almap` (`wrangler.jsonc`). Cada envio para `main` vai ao ar sozinho.
 - Para atualizar produtos, banners e contatos: abra `/admin.html`, edite, toque em "Publicar", baixe o `dados.js` e troque o arquivo `public/dados.js` aqui no GitHub.
 - Deploy automático ligado no Cloudflare (Workers Builds, branch `main`, comando `npx wrangler deploy`).

@@ -129,3 +129,31 @@ button.v-dia:hover{background:var(--fill)}
 .a-inf .v-est{color:var(--ok);font-weight:600}
 .a-inf .v-est.pouco{color:#FFC14D}
 .a-inf .v-est.zero{color:var(--bad)}
+
+/* fechamento do mês */
+.v-fechar{width:100%;display:flex;align-items:center;gap:14px;padding:16px;margin-top:10px;border-radius:var(--r-l);background:var(--solid);box-shadow:inset 0 0 0 1px rgba(92,187,255,.4),0 0 30px -12px rgba(30,155,255,.8)}
+.v-fechar:hover{background:var(--solid-hi)}
+.a-sec .v-fechar{margin-top:0}
+.v-fechar i{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--lime);color:var(--on-lime)}
+.v-fechar svg{width:20px;height:20px;flex:none}
+.v-fechar span{flex:1;min-width:0}
+.v-fechar b{display:block;font-size:16px;font-weight:600;letter-spacing:-.02em}
+.v-fechar small{display:block;margin-top:2px;font-size:13px;color:var(--ink-2)}
+.v-volta{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--lime-hi);font-size:14px;font-weight:600}
+.v-volta svg{width:17px;height:17px}
+.v-fecha{display:grid;gap:10px}
+.v-fecha .v-conta{margin-top:0}
+.v-fecha .a-sec{min-width:0}
+.v-conta.liso{background:var(--surf);box-shadow:inset 0 0 0 1px var(--hair)}
+.v-conta.liso>strong{color:var(--ink);text-shadow:none}
+.v-conta>strong.neg{color:var(--bad);text-shadow:none}
+.v-soma{list-style:none;margin:0;padding:4px 16px;border-radius:var(--r-l);background:var(--surf);box-shadow:inset 0 0 0 1px var(--hair)}
+.v-soma li,.v-soma button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.v-soma li{min-height:52px;padding:8px 0;font-size:14.5px}
+.v-soma li+li{border-top:1px solid var(--hair)}
+.v-soma span{min-width:0;overflow-wrap:anywhere}
+.v-soma small{display:block;color:var(--mut);font-size:12.5px}
+.v-soma b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v-soma .tot span{font-weight:600}
+.v-soma .tot b{color:var(--lime-hi)}
+@media(min-width:760px){.v-fecha{grid-template-columns:1fr 1fr;align-items:start}.v-fecha .v-conta{height:100%}}
